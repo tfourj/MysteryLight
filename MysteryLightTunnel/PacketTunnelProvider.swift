@@ -1,0 +1,197 @@
+import Foundation
+import MysteriumCore
+import NetworkExtension
+import os
+
+final class PacketTunnelProvider: NEPacketTunnelProvider {
+    private let logger = Logger(subsystem: "com.tfourj.MysteryLight.Tunnel", category: "provider")
+    private let stateQueue = DispatchQueue(label: "com.tfourj.MysteryLight.Tunnel.state")
+    private let workQueue = DispatchQueue(label: "com.tfourj.MysteryLight.Tunnel.work")
+
+    private var node: MlcoreNode?
+    private var snapshot = TunnelSnapshot()
+    private var memoryTimer: DispatchSourceTimer?
+
+    // Soft Go heap limit, well below the roughly 50 MB the system allows the extension.
+    private static let goMemoryLimitMB = 30
+    private static let goGCPercent = 50
+
+    override func startTunnel(options: [String: NSObject]?, completionHandler: @escaping (Error?) -> Void) {
+        let passphrase = options?[TunnelStartOption.identityPassphrase] as? String ?? ""
+        let request = MlcoreConnectRequest()
+        request.providers = options?[TunnelStartOption.providers] as? String ?? ""
+        request.country = options?[TunnelStartOption.country] as? String ?? ""
+        request.dnsOption = options?[TunnelStartOption.dns] as? String ?? "auto"
+
+        startMemoryTimer()
+        update { $0 = TunnelSnapshot(phase: "Starting node") }
+
+        workQueue.async { [self] in
+            do {
+                let node = try startNode()
+                update { $0.phase = "Unlocking identity" }
+                let address = try unlockIdentity(node: node, passphrase: passphrase)
+                request.identityAddress = address
+                update {
+                    $0.identity = address
+                    $0.phase = "Connecting"
+                }
+
+                logger.info("Connecting, providers: \(request.providers, privacy: .public), country: \(request.country, privacy: .public)")
+                if let result = node.connect(request), !result.errorCode.isEmpty {
+                    throw Self.error("\(result.errorCode): \(result.errorMessage)")
+                }
+
+                let status = node.status()
+                update {
+                    $0.phase = "Connected"
+                    $0.providerID = status?.providerID ?? ""
+                    $0.country = status?.country ?? ""
+                }
+                logger.info("Connected to \(status?.providerID ?? "", privacy: .public)")
+                completionHandler(nil)
+            } catch {
+                logger.error("Start failed: \(error.localizedDescription, privacy: .public)")
+                update {
+                    $0.phase = "Failed"
+                    $0.lastError = error.localizedDescription
+                }
+                stopNode()
+                completionHandler(error)
+            }
+        }
+    }
+
+    override func stopTunnel(with reason: NEProviderStopReason, completionHandler: @escaping () -> Void) {
+        logger.info("Stopping tunnel, reason \(reason.rawValue)")
+        workQueue.async { [self] in
+            stopNode()
+            update { $0.phase = "Stopped" }
+            memoryTimer?.cancel()
+            memoryTimer = nil
+            completionHandler()
+        }
+    }
+
+    override func handleAppMessage(_ messageData: Data, completionHandler: ((Data?) -> Void)?) {
+        let command = TunnelCommand(rawValue: String(decoding: messageData, as: UTF8.self)) ?? .snapshot
+        if command == .freeMemory {
+            MlcoreFreeMemory()
+        }
+        sampleMemory()
+        let data = stateQueue.sync { try? JSONEncoder().encode(snapshot) }
+        completionHandler?(data)
+    }
+
+    // MARK: Node
+
+    private func startNode() throws -> MlcoreNode {
+        MlcoreConfigureMemory(Self.goMemoryLimitMB, Self.goGCPercent)
+
+        let directory = AppGroup.tunnelNodeDirectory
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+
+        let options = MlcoreNewOptions()
+        var error: NSError?
+        guard let node = MlcoreNewNode(directory.path, options, TunnelSettingsBuilder(provider: self), &error) else {
+            throw error ?? Self.error("Could not start node")
+        }
+
+        node.onStatus(StatusCallback { [weak self] state in
+            self?.update { $0.nodeState = state }
+        })
+        node.onStatistics(StatisticsCallback { [weak self] seconds, received, sent, spent in
+            self?.update {
+                $0.seconds = seconds
+                $0.bytesReceived = received
+                $0.bytesSent = sent
+                $0.spent = spent
+            }
+        })
+
+        self.node = node
+        return node
+    }
+
+    private func unlockIdentity(node: MlcoreNode, passphrase: String) throws -> String {
+        let keystoreURL = AppGroup.importedKeystore
+        guard let keystore = try? Data(contentsOf: keystoreURL) else {
+            throw Self.error("No identity imported. Pick a keystore file in the app first.")
+        }
+
+        // Phase 0 keeps the node keystore unencrypted, as Mysterium Dark does.
+        var error: NSError?
+        let address = node.importIdentity(keystore, passphrase: passphrase, newPassphrase: "", error: &error)
+        if let error { throw error }
+
+        _ = try node.useIdentity(address, passphrase: "")
+        return address
+    }
+
+    private func stopNode() {
+        guard let node else { return }
+        try? node.disconnect()
+        try? node.shutdown()
+        self.node = nil
+    }
+
+    // MARK: State
+
+    private func update(_ change: (inout TunnelSnapshot) -> Void) {
+        stateQueue.sync {
+            change(&snapshot)
+            snapshot.updatedAt = Date()
+        }
+    }
+
+    private func startMemoryTimer() {
+        let timer = DispatchSource.makeTimerSource(queue: workQueue)
+        timer.schedule(deadline: .now(), repeating: .seconds(2))
+        timer.setEventHandler { [weak self] in
+            self?.sampleMemory()
+            self?.writeSnapshot()
+        }
+        timer.resume()
+        memoryTimer = timer
+    }
+
+    private func sampleMemory() {
+        update { $0.memory = MemoryMonitor.sample(peak: $0.memory.peakFootprint) }
+    }
+
+    private func writeSnapshot() {
+        let data = stateQueue.sync { try? JSONEncoder().encode(snapshot) }
+        try? data?.write(to: AppGroup.tunnelSnapshot, options: .atomic)
+
+        let memory = stateQueue.sync { snapshot.memory }
+        logger.debug("footprint \(memory.footprint >> 20) MB, peak \(memory.peakFootprint >> 20) MB, go heap \(memory.goHeapInuse >> 20) MB")
+    }
+
+    private static func error(_ message: String) -> NSError {
+        NSError(domain: "MysteryLight", code: 1, userInfo: [NSLocalizedDescriptionKey: message])
+    }
+}
+
+private final class StatusCallback: NSObject, MlcoreStatusCallbackProtocol {
+    private let handler: (String) -> Void
+
+    init(_ handler: @escaping (String) -> Void) {
+        self.handler = handler
+    }
+
+    func onStatus(_ state: String?) {
+        handler(state ?? "")
+    }
+}
+
+private final class StatisticsCallback: NSObject, MlcoreStatisticsCallbackProtocol {
+    private let handler: (Int64, Int64, Int64, Double) -> Void
+
+    init(_ handler: @escaping (Int64, Int64, Int64, Double) -> Void) {
+        self.handler = handler
+    }
+
+    func onStatistics(_ seconds: Int64, bytesReceived: Int64, bytesSent: Int64, spent: Double) {
+        handler(seconds, bytesReceived, bytesSent, spent)
+    }
+}
