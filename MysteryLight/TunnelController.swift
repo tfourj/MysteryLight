@@ -24,10 +24,18 @@ final class TunnelController {
     private var wasConnected = false
     /// Whether a status request went unanswered this session, so it is logged once.
     private var loggedTimeout = false
+    /// Set once the extension left a status request unanswered. Polls then read its file,
+    /// which is quicker, and ask it again only every tenth poll.
+    private var readsFile = false
+    private var polls = 0
     /// When the app last started a connection. Snapshot files from before it belong to an
     /// earlier session, and their errors and totals would be shown as this one's.
     private var connectStartedAt = Date.distantPast
     private var stopRequested = false
+    /// Options of the last connect, for starting it again.
+    private var startOptions: [String: NSObject] = [:]
+    /// Whether the last connect was already started again after iOS failed it.
+    private var restarted = false
 
     func load() async {
         do {
@@ -57,7 +65,10 @@ final class TunnelController {
             connectStartedAt = Date()
             snapshot = TunnelSnapshot()
             loggedTimeout = false
+            readsFile = false
             stopRequested = false
+            startOptions = options
+            restarted = false
             try manager.connection.startVPNTunnel(options: options)
         } catch {
             fail(error)
@@ -167,7 +178,7 @@ final class TunnelController {
         if newStatus == .disconnected {
             // Listeners see the session's final snapshot, with its error if it failed.
             Task {
-                await finishSession()
+                if await finishSession() { return }
                 onStatusChange?(newStatus)
             }
         } else {
@@ -185,20 +196,42 @@ final class TunnelController {
         }
     }
 
-    private func finishSession() async {
+    /// Returns true when it started the connection again.
+    private func finishSession() async -> Bool {
         await send(.snapshot)
         if wasConnected, snapshot.seconds > 0 {
             onSessionEnded?(snapshot)
         }
-        // A connect iOS ended before the extension reported anything: use the reason iOS gives.
-        let startedHere = connectStartedAt != .distantPast
-        if startedHere, !wasConnected, !stopRequested, snapshot.phase != "Failed", let manager,
-           let error = await Self.lastDisconnectError(manager.connection) {
-            snapshot.phase = "Failed"
-            snapshot.lastError = error.localizedDescription
-        }
+        let failedBeforeConnecting = !wasConnected && !stopRequested
         wasConnected = false
         stopRequested = false
+
+        // A connect iOS ended before the extension reported anything: use the reason iOS gives.
+        let startedAt = connectStartedAt
+        guard startedAt != .distantPast, failedBeforeConnecting, snapshot.phase != "Failed", let manager,
+              let error = await Self.lastDisconnectError(manager.connection),
+              connectStartedAt == startedAt
+        else { return false }
+
+        let nsError = error as NSError
+        let reason = "\(error.localizedDescription) (\(nsError.domain) \(nsError.code))"
+        // The first start after an app update can fail before the extension runs. A second one works.
+        if snapshot.phase == "Idle", !restarted {
+            restarted = true
+            AppLog.app.warning("VPN start failed before the tunnel ran, starting again: \(reason)", category: "vpn")
+            connectStartedAt = Date()
+            snapshot = TunnelSnapshot()
+            do {
+                try manager.connection.startVPNTunnel(options: startOptions)
+                return true
+            } catch {
+                AppLog.app.error("VPN: \(error.localizedDescription)", category: "vpn")
+            }
+        }
+        AppLog.app.error("VPN start failed: \(reason)", category: "vpn")
+        snapshot.phase = "Failed"
+        snapshot.lastError = error.localizedDescription
+        return false
     }
 
     private static func lastDisconnectError(_ connection: NEVPNConnection) async -> Error? {
@@ -215,7 +248,9 @@ final class TunnelController {
         pollTask = Task { [weak self] in
             while !Task.isCancelled {
                 await self?.send(.snapshot)
-                try? await Task.sleep(for: .seconds(1))
+                // The file is read more often: the extension writes it about once a second.
+                let readsFile = self?.readsFile ?? false
+                try? await Task.sleep(for: readsFile ? .milliseconds(500) : .seconds(1))
             }
         }
     }
@@ -227,17 +262,28 @@ final class TunnelController {
             readSnapshotFile()
             return
         }
+        if command == .snapshot, readsFile {
+            polls += 1
+            if polls % 10 != 0 {
+                readSnapshotFile()
+                return
+            }
+        }
 
         let reply = await Self.message(command, to: session)
         if case .data(let data) = reply, let decoded = try? JSONDecoder().decode(TunnelSnapshot.self, from: data) {
             snapshot = decoded
+            readsFile = false
             return
         }
         // The extension can miss messages, for example ones sent while it is still starting.
-        // Its file is at most two seconds old.
-        if case .timedOut = reply, !loggedTimeout {
-            loggedTimeout = true
-            AppLog.app.warning("Tunnel did not answer a status request, reading its file", category: "vpn")
+        // It writes its file on every change and at least every two seconds.
+        if case .timedOut = reply {
+            readsFile = true
+            if !loggedTimeout {
+                loggedTimeout = true
+                AppLog.app.warning("Tunnel did not answer a status request, reading its file", category: "vpn")
+            }
         }
         readSnapshotFile()
     }
