@@ -23,6 +23,7 @@ struct HomeView: View {
                     snapshot: model.tunnel.snapshot,
                     original: model.originalLocation,
                     location: model.publicLocation,
+                    ipType: model.connectedIPType,
                     hideIP: model.preferences.hideIPs
                 )
             } else {

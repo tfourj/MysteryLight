@@ -60,6 +60,7 @@ struct ConnectedStatus: View {
     var snapshot: TunnelSnapshot
     var original: PublicLocation?
     var location: PublicLocation?
+    var ipType: String?
     var hideIP = false
 
     var body: some View {
@@ -78,7 +79,7 @@ struct ConnectedStatus: View {
                 .foregroundStyle(Color.textPrimary)
                 .contentTransition(.numericText())
 
-            IPChange(original: original, current: location, hidden: hideIP)
+            IPChange(original: original, current: location, ipType: ipType, hidden: hideIP)
 
             HStack(spacing: 0) {
                 stat("Download", Format.bytes(snapshot.bytesReceived))
@@ -115,10 +116,11 @@ struct ConnectedStatus: View {
     }
 }
 
-/// The IP and country before connecting, and the node's after.
+/// The IP and country before connecting, and the node's after with its IP type.
 struct IPChange: View {
     var original: PublicLocation?
     var current: PublicLocation?
+    var ipType: String?
     var hidden = false
 
     var body: some View {
@@ -141,6 +143,12 @@ struct IPChange: View {
                     Text("–")
                         .foregroundStyle(Color.textTertiary)
                 }
+            }
+            GridRow {
+                Text("Type")
+                    .foregroundStyle(Color.textTertiary)
+                Text(ipType ?? "–")
+                    .foregroundStyle(ipType == nil ? Color.textTertiary : Color.textPrimary)
             }
         }
         .font(.subheadline)
