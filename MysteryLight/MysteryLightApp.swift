@@ -9,9 +9,12 @@ import SwiftUI
 
 @main
 struct MysteryLightApp: App {
+    @State private var model = AppModel()
+
     var body: some Scene {
         WindowGroup {
-            SpikeView()
+            RootView()
+                .environment(model)
         }
     }
 }
