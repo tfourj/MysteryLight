@@ -67,6 +67,7 @@ type Node struct {
 	proposals         proposalRepository
 	eventBus          eventbus.EventBus
 	chainID           int64
+	keystoreDir       string
 }
 
 // NewNode bootstraps a node with its data in dataDir/.mysterium.
@@ -210,6 +211,7 @@ func NewNode(dataDir string, opts *Options, tunnel TunnelSetup) (*Node, error) {
 		proposals:         di.ProposalRepository,
 		eventBus:          di.EventBus,
 		chainID:           definition.DefaultChainID,
+		keystoreDir:       keystoreDir,
 	}
 
 	if tunnel != nil {
