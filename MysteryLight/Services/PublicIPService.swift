@@ -2,7 +2,7 @@ import Foundation
 
 /// The public IP and location as seen from the internet. App traffic goes through the tunnel,
 /// so this shows the node's IP while connected.
-nonisolated struct PublicLocation: Decodable, Sendable, Equatable {
+nonisolated struct PublicLocation: Codable, Sendable, Equatable {
     var ip: String
     var country: String
     var city: String?

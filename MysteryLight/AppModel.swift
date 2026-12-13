@@ -26,7 +26,10 @@ final class AppModel {
     private(set) var proposals: [Proposal] = []
     private(set) var proposalsLoading = false
     private(set) var proposalsError: String?
+    /// Current public IP: the node's while connected.
     private(set) var publicLocation: PublicLocation?
+    /// Last public IP seen while disconnected, kept so a relaunch mid-session still shows it.
+    private(set) var originalLocation: PublicLocation?
     private(set) var target: ConnectTarget
     private(set) var recentTargets: [ConnectTarget]
     private(set) var savedProviders: Set<String>
@@ -52,6 +55,7 @@ final class AppModel {
 
     private enum Files {
         static let identity = "identity.json"
+        static let originalLocation = "original-location.json"
         static let preferences = "preferences.json"
         static let recents = "recent-targets.json"
         static let saved = "saved-providers.json"
@@ -64,6 +68,7 @@ final class AppModel {
         recentTargets = LocalStore.load([ConnectTarget].self, from: Files.recents) ?? []
         savedProviders = LocalStore.load(Set<String>.self, from: Files.saved) ?? []
         sessions = LocalStore.load([SessionRecord].self, from: Files.sessions) ?? []
+        originalLocation = LocalStore.load(PublicLocation.self, from: Files.originalLocation)
 
         tunnel.onSessionEnded = { [weak self] snapshot in
             self?.recordSession(snapshot)
@@ -211,7 +216,20 @@ final class AppModel {
     }
 
     func refreshPublicLocation() async {
-        publicLocation = try? await PublicIPService.fetch()
+        // A lookup that starts outside the tunnel sees the original IP, even if it connects meanwhile.
+        let outsideTunnel = !tunnel.isActive
+        guard let location = try? await PublicIPService.fetch() else {
+            publicLocation = nil
+            return
+        }
+        if outsideTunnel {
+            originalLocation = location
+            LocalStore.save(location, to: Files.originalLocation)
+        }
+        // Skip a stale answer: one from outside the tunnel that lands after it connected.
+        if outsideTunnel == !tunnel.isActive {
+            publicLocation = location
+        }
     }
 
     // MARK: Nodes
@@ -295,6 +313,9 @@ final class AppModel {
         guard status == .connected || status == .disconnected else { return }
         if status == .connected {
             connectError = nil
+            publicLocation = nil
+        } else {
+            publicLocation = originalLocation
         }
         if status == .disconnected, tunnel.snapshot.phase == "Failed" {
             connectError = Self.readable(tunnel.snapshot.lastError)
