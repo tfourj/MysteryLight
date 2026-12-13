@@ -26,8 +26,11 @@ struct RootView: View {
         .tint(Color.textPrimary)
         .task { await model.bootstrap() }
         .onChange(of: scenePhase) { _, phase in
-            guard phase == .active, model.phase == .ready else { return }
+            guard phase == .active else { return }
             Task {
+                // Retries a node start that failed or timed out earlier.
+                await model.bootstrap()
+                guard model.phase == .ready else { return }
                 await model.refreshPublicLocation()
                 await model.refreshBalance()
             }

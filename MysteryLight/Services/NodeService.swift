@@ -3,7 +3,7 @@ import MysteriumCore
 import os
 
 /// Identity details from the node.
-nonisolated struct IdentityInfo: Sendable, Equatable {
+nonisolated struct IdentityInfo: Codable, Sendable, Equatable {
     var address: String
     var channelAddress: String
     var registrationStatus: String

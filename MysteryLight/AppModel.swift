@@ -1,6 +1,7 @@
 import Foundation
 import NetworkExtension
 import Observation
+import os
 
 /// App state shared by all screens.
 @Observable
@@ -13,7 +14,14 @@ final class AppModel {
     }
 
     private(set) var phase = Phase.loading
-    private(set) var identity: IdentityInfo?
+    private(set) var identity: IdentityInfo? {
+        didSet {
+            // Cached so Home and Wallet show it at launch before the node is up.
+            if let identity, identity != oldValue {
+                LocalStore.save(identity, to: Files.identity)
+            }
+        }
+    }
     private(set) var balance: Double?
     private(set) var proposals: [Proposal] = []
     private(set) var proposalsLoading = false
@@ -38,8 +46,11 @@ final class AppModel {
 
     let tunnel = TunnelController()
     private let node = NodeService()
+    private var bootstrapTask: Task<Void, Never>?
+    private let logger = Logger(subsystem: "com.tfourj.MysteryLight", category: "app")
 
     private enum Files {
+        static let identity = "identity.json"
         static let preferences = "preferences.json"
         static let recents = "recent-targets.json"
         static let saved = "saved-providers.json"
@@ -63,29 +74,54 @@ final class AppModel {
 
     // MARK: Startup and identity
 
+    /// Starts the app once. Safe to call again: SwiftUI reruns `.task` when the scene reconnects,
+    /// and after a failed start a new call retries.
     func bootstrap() async {
-        phase = .loading
-        do {
-            try await node.start()
-        } catch {
-            phase = .failed(error.localizedDescription)
-            return
+        if bootstrapTask == nil {
+            bootstrapTask = Task { await runBootstrap() }
         }
+        await bootstrapTask?.value
+    }
 
+    private func runBootstrap() async {
         await tunnel.load()
         Task { await refreshPublicLocation() }
 
-        guard let address = SharedSettings.identityAddress else {
+        // Home only needs the tunnel status, so with an identity it shows right away and node
+        // data fills in once the node is up.
+        let address = SharedSettings.identityAddress
+        if let address {
+            let cached = LocalStore.load(IdentityInfo.self, from: Files.identity)
+            identity = cached?.address == address ? cached : nil
+            phase = .ready
+        }
+
+        do {
+            try await node.start()
+        } catch {
+            logger.error("Node start failed: \(error.localizedDescription, privacy: .public)")
+            bootstrapTask = nil
+            if address == nil {
+                phase = .failed(error.localizedDescription)
+            }
+            return
+        }
+
+        guard let address else {
             phase = .onboarding
             return
         }
         do {
             identity = try await node.identity(address)
-            phase = .ready
-            await refreshAll()
-        } catch {
+        } catch where error.localizedDescription.contains("identity not found") {
+            SharedSettings.identityAddress = nil
+            identity = nil
             phase = .onboarding
+            return
+        } catch {
+            logger.error("Identity lookup failed: \(error.localizedDescription, privacy: .public)")
         }
+        await refreshAll()
     }
 
     func createIdentity() async throws {
@@ -218,11 +254,10 @@ final class AppModel {
 
     func connect() async {
         connectError = nil
+        // Without a node list yet, an empty list lets the tunnel's node pick by country itself.
         let candidates = candidateProviders(for: target)
-        guard !candidates.isEmpty else {
-            connectError = proposals.isEmpty
-                ? "No nodes loaded yet. Check your connection."
-                : "No nodes in \(CountryName.name(for: target.country)) within your price limits."
+        if candidates.isEmpty, !proposals.isEmpty {
+            connectError = "No nodes in \(CountryName.name(for: target.country)) within your price limits."
             return
         }
         remember(target)
