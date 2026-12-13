@@ -148,12 +148,24 @@ nonisolated final class AppLog: @unchecked Sendable {
         processes.flatMap { [oldFileURL($0), fileURL($0)] }
     }
 
-    /// The newest `limit` lines of all processes, oldest first.
+    /// Size and change time of every log file, to skip reading files that did not change.
+    static func filesStamp() -> [Double] {
+        allFiles.flatMap { url -> [Double] in
+            let values = try? url.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey])
+            return [Double(values?.fileSize ?? 0), values?.contentModificationDate?.timeIntervalSince1970 ?? 0]
+        }
+    }
+
+    /// The newest `limit` lines of all processes, oldest first. Each process gives at most `limit`
+    /// lines, so only the end of its files is read.
     static func entries(limit: Int = 3000) -> [LogEntry] {
         var lines: [Substring] = []
-        for url in allFiles {
-            guard let text = try? String(contentsOf: url, encoding: .utf8) else { continue }
-            lines.append(contentsOf: text.split(separator: "\n"))
+        for process in processes {
+            let current = tailLines(fileURL(process), limit: limit)
+            if current.count < limit {
+                lines.append(contentsOf: tailLines(oldFileURL(process), limit: limit - current.count))
+            }
+            lines.append(contentsOf: current)
         }
         // Lines start with a sortable timestamp; a stable sort keeps each file's order.
         let sorted = lines.enumerated()
@@ -176,6 +188,21 @@ nonisolated final class AppLog: @unchecked Sendable {
                 message: String(parts[3])
             )
         }
+    }
+
+    /// Up to `limit` last lines of a file. Reads about 400 bytes a line from the end, not the whole file.
+    private static func tailLines(_ url: URL, limit: Int) -> [Substring] {
+        guard limit > 0, let handle = try? FileHandle(forReadingFrom: url) else { return [] }
+        defer { try? handle.close() }
+        guard let size = try? handle.seekToEnd() else { return [] }
+        let budget = limit == .max ? size : UInt64(min(limit, Int.max / 400) * 400)
+        let start = size > budget ? size - budget : 0
+        try? handle.seek(toOffset: start)
+        guard let data = try? handle.readToEnd() else { return [] }
+        var lines = String(decoding: data, as: UTF8.self).split(separator: "\n")
+        // A read from the middle starts inside a line.
+        if start > 0, !lines.isEmpty { lines.removeFirst() }
+        return Array(lines.suffix(limit))
     }
 
     /// Writes all logs into one text file for sharing and returns its URL.

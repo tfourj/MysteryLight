@@ -10,6 +10,7 @@ struct ConsoleView: View {
     }
 
     @State private var entries: [LogEntry] = []
+    @State private var filesStamp: [Double] = []
     @State private var source = Source.all
     @State private var errorsOnly = false
     @State private var confirmingClear = false
@@ -131,6 +132,9 @@ struct ConsoleView: View {
     }
 
     private func reload() async {
+        let stamp = await Task.detached(priority: .utility) { AppLog.filesStamp() }.value
+        guard stamp != filesStamp else { return }
+        filesStamp = stamp
         let loaded = await Task.detached(priority: .utility) { AppLog.entries() }.value
         if loaded != entries {
             entries = loaded
