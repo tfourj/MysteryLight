@@ -4,7 +4,7 @@
 
 # MysteryLight
 
-Unofficial third-party iOS client for the [Mysterium Network](https://mysterium.network) dVPN, running the Mysterium node on device over WireGuard.
+Unofficial third-party iOS client for the [Mysterium Dark](https://play.google.com/store/apps/details?id=network.mysterium.vpn) VPN, running the Mysterium node on device over WireGuard.
 
 </div>
 
@@ -28,7 +28,7 @@ Unofficial third-party iOS client for the [Mysterium Network](https://mysterium.
 - Console with app and tunnel logs that can be exported
 
 > [!NOTE]
-> MysteryLight is an unofficial client and is not affiliated with, endorsed by or supported by Mysterium Network or its team.
+> MysteryLight is an unofficial client and is not affiliated with, endorsed by or supported by Mysterium Dark, Mysterium Network or their team.
 >
 > It is a personal project and is not published on the App Store. It was built with heavy AI assistance and is tested on my own devices, so expect bugs.
 
@@ -61,3 +61,7 @@ To build an unsigned .ipa into `build/`, run `./scripts/build-ipa.sh`.
 - [`mysteriumnetwork/node`](https://github.com/mysteriumnetwork/node)
 - [`wireguard-go`](https://git.zx2c4.com/wireguard-go)
 - [`gomobile`](https://github.com/golang/mobile)
+
+## License
+
+This project is licensed under the GPLv3 - see the [License](LICENSE) file for details.
