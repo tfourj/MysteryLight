@@ -6,7 +6,7 @@ struct HomeView: View {
     @State private var sheet: HomeSheet?
 
     enum HomeSheet: String, Identifiable {
-        case locations, wallet, settings
+        case locations, wallet, settings, signing
         var id: String { rawValue }
     }
 
@@ -36,6 +36,10 @@ struct HomeView: View {
             }
             Spacer(minLength: 24)
 
+            if !model.signingProblems.isEmpty, !connected {
+                signingNotice
+                    .padding(.bottom, 12)
+            }
             if let identity = model.identity, !identity.isRegistered, !connected {
                 registrationNotice(identity)
                     .padding(.bottom, 12)
@@ -64,6 +68,7 @@ struct HomeView: View {
             case .locations: LocationsView()
             case .wallet: WalletView()
             case .settings: SettingsView()
+            case .signing: SigningProblemsView(problems: model.signingProblems)
             }
         }
     }
@@ -113,6 +118,28 @@ struct HomeView: View {
                 Image(systemName: identity.isRegistering ? "clock" : "exclamationmark.circle")
                     .foregroundStyle(Color.textSecondary)
                 Text(identity.isRegistering ? "Registration in progress" : "Identity not registered")
+                    .font(.subheadline)
+                    .foregroundStyle(Color.textPrimary)
+                Spacer()
+                Image(systemName: "chevron.right")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(Color.textTertiary)
+            }
+            .padding(.horizontal, 14)
+            .frame(height: 48)
+            .background(Color.surface, in: .rect(cornerRadius: 14))
+            .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.line))
+        }
+    }
+
+    private var signingNotice: some View {
+        Button {
+            sheet = .signing
+        } label: {
+            HStack(spacing: 10) {
+                Image(systemName: "exclamationmark.triangle")
+                    .foregroundStyle(Color.danger)
+                Text("VPN can't run in this build")
                     .font(.subheadline)
                     .foregroundStyle(Color.textPrimary)
                 Spacer()
