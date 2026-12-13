@@ -5,9 +5,6 @@ import Foundation
 nonisolated enum TunnelStartOption {
     static let providers = "providers"
     static let country = "country"
-    // Used by the phase 0 spike screen only.
-    static let identityPassphrase = "identityPassphrase"
-    static let dns = "dns"
 }
 
 /// Messages the app sends with `sendProviderMessage`.

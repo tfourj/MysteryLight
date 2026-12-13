@@ -27,11 +27,6 @@ nonisolated enum AppGroup {
         container.appending(path: "node-tunnel", directoryHint: .isDirectory)
     }
 
-    /// Keystore JSON picked on the phase 0 spike screen.
-    static var importedKeystore: URL {
-        container.appending(path: "identity/keystore.json")
-    }
-
     /// Latest tunnel snapshot, written by the extension.
     static var tunnelSnapshot: URL {
         container.appending(path: "tunnel-snapshot.json")

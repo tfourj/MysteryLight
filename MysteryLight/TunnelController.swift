@@ -77,12 +77,6 @@ final class TunnelController {
         await send(.freeMemory)
     }
 
-    /// Phase 0 spike screen entry point.
-    func connect(passphrase: String, providers: String, country: String) async {
-        let ids = providers.split(separator: ",").map(String.init)
-        await connect(to: ConnectTarget(country: country, providerIDs: ids), providers: ids, preferences: Preferences())
-    }
-
     private func preparedManager(_ preferences: Preferences) async throws -> NETunnelProviderManager {
         let manager = manager ?? NETunnelProviderManager()
         configure(manager, preferences)
