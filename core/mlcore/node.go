@@ -96,6 +96,13 @@ func NewNode(dataDir string, opts *Options, tunnel TunnelSetup) (*Node, error) {
 	config.Current.SetDefault(config.FlagStatsReportInterval.Name, time.Second)
 	config.Current.SetDefaultsByNetwork(network)
 
+	// The extension's own sockets never go through its tunnel, so the node must not check its
+	// public IP after connecting (it would always report IPNotChanged to the provider) or reset
+	// HTTP clients on tunnel changes. DVPN mode skips both.
+	if tunnel != nil {
+		config.Current.SetDefault(config.FlagDVPNMode.Name, true)
+	}
+
 	logLevel, err := zerolog.ParseLevel(strings.ToLower(opts.LogLevel))
 	if err != nil {
 		logLevel = zerolog.InfoLevel
