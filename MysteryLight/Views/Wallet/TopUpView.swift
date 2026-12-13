@@ -3,7 +3,7 @@ import SwiftUI
 import UIKit
 
 /// Top up with PayPal, a card or crypto through Mysterium's payment service, or by sending MYST directly.
-struct TopUpSection: View {
+struct TopUpView: View {
     @Environment(AppModel.self) private var model
     var identity: IdentityInfo
 
@@ -29,16 +29,23 @@ struct TopUpSection: View {
     }
 
     var body: some View {
-        VStack(spacing: 8) {
-            SectionLabel("Top up")
-            picker
-            switch choice {
-            case .method(let method):
-                checkoutForm(method)
-            case .myst:
-                MystDeposit(identity: identity)
+        ScrollView {
+            VStack(spacing: 8) {
+                picker
+                    .padding(.bottom, 8)
+                switch choice {
+                case .method(let method):
+                    checkoutForm(method)
+                case .myst:
+                    MystDeposit(identity: identity)
+                }
             }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
         }
+        .background(Color.sheet)
+        .navigationTitle("Top up")
+        .navigationBarTitleDisplayMode(.inline)
         .task { await loadGateways() }
         .task(id: order?.id) { await trackOrder() }
         .sheet(item: $checkout) { page in

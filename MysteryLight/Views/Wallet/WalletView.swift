@@ -13,11 +13,14 @@ struct WalletView: View {
             ScrollView {
                 VStack(spacing: 24) {
                     balance
+                    if let identity = model.identity {
+                        NavigationLink("Top up") {
+                            TopUpView(identity: identity)
+                        }
+                        .buttonStyle(PrimaryButtonStyle(height: 48))
+                    }
                     if let identity = model.identity, !identity.isRegistered {
                         registration(identity)
-                    }
-                    if let identity = model.identity {
-                        TopUpSection(identity: identity)
                     }
                     sessions
                 }
