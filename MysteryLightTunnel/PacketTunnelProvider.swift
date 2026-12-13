@@ -11,6 +11,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
     private var node: MlcoreNode?
     private var snapshot = TunnelSnapshot()
     private var memoryTimer: DispatchSourceTimer?
+    private var proxy: HotspotProxy?
 
     // Soft Go heap limit, well below the roughly 50 MB the system allows the extension.
     private static let goMemoryLimitMB = 30
@@ -53,6 +54,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
                     $0.country = status?.country ?? ""
                 }
                 log.info("Connected to \(status?.providerID ?? "") in \(status?.country ?? "")")
+                updateProxy()
                 completionHandler(nil)
             } catch {
                 log.error("Start failed: \(error.localizedDescription)")
@@ -69,6 +71,8 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
     override func stopTunnel(with reason: NEProviderStopReason, completionHandler: @escaping () -> Void) {
         log.info("Stopping tunnel, reason \(reason.rawValue)")
         workQueue.async { [self] in
+            proxy?.stop()
+            proxy = nil
             stopNode()
             update { $0.phase = "Stopped" }
             writeSnapshot()
@@ -80,8 +84,17 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
 
     override func handleAppMessage(_ messageData: Data, completionHandler: ((Data?) -> Void)?) {
         let command = TunnelCommand(rawValue: String(decoding: messageData, as: UTF8.self)) ?? .snapshot
-        if command == .freeMemory {
+        switch command {
+        case .freeMemory:
             MlcoreFreeMemory()
+        case .updateProxy:
+            workQueue.async { [self] in
+                if node != nil {
+                    updateProxy()
+                }
+            }
+        case .snapshot:
+            break
         }
         sampleMemory()
         let data = stateQueue.sync { try? JSONEncoder().encode(snapshot) }
@@ -134,6 +147,29 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         try? node.disconnect()
         try? node.shutdown()
         self.node = nil
+    }
+
+    // MARK: Hotspot proxy
+
+    /// Starts or stops the proxy to match the setting. Runs on the work queue.
+    private func updateProxy() {
+        let enabled = SharedSettings.hotspotProxy
+        if enabled, proxy == nil {
+            guard let interface = virtualInterface else {
+                log.error("No tunnel interface for the hotspot proxy", category: "proxy")
+                return
+            }
+            let proxy = HotspotProxy(tunnelInterface: interface)
+            do {
+                try proxy.start()
+                self.proxy = proxy
+            } catch {
+                log.error("Hotspot proxy failed to start: \(error.localizedDescription)", category: "proxy")
+            }
+        } else if !enabled, let proxy {
+            proxy.stop()
+            self.proxy = nil
+        }
     }
 
     // MARK: State

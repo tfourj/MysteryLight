@@ -13,6 +13,8 @@ nonisolated enum TunnelStartOption {
 nonisolated enum TunnelCommand: String, Codable, Sendable {
     case snapshot
     case freeMemory
+    /// Starts or stops the hotspot proxy to match `SharedSettings.hotspotProxy`.
+    case updateProxy
 }
 
 /// State of the tunnel, returned for `TunnelCommand.snapshot` and written to the App Group.

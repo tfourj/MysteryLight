@@ -15,6 +15,7 @@ nonisolated enum SharedSettings {
         static let dnsOption = "dnsOption"
         static let nodeType = "nodeType"
         static let lastTarget = "lastTarget"
+        static let hotspotProxy = "hotspotProxy"
     }
 
     static var identityAddress: String? {
@@ -32,6 +33,12 @@ nonisolated enum SharedSettings {
     static var nodeType: String {
         get { defaults.string(forKey: Key.nodeType) ?? "" }
         set { defaults.set(newValue, forKey: Key.nodeType) }
+    }
+
+    /// Whether the tunnel runs a proxy for devices on the Personal Hotspot.
+    static var hotspotProxy: Bool {
+        get { defaults.bool(forKey: Key.hotspotProxy) }
+        set { defaults.set(newValue, forKey: Key.hotspotProxy) }
     }
 
     static var lastTarget: ConnectTarget? {
