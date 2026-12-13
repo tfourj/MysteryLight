@@ -153,6 +153,7 @@ struct SettingsView: View {
                     .contentShape(.rect)
                 }
                 ValueRow(label: "Version", value: Self.version)
+                ValueRow(label: "Node version", value: NodeService.nodeVersion)
                 Button {
                     confirmingReset = true
                 } label: {
