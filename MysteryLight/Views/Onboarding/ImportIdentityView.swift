@@ -3,6 +3,9 @@ import UniformTypeIdentifiers
 
 struct ImportIdentityView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    /// Opened from the identities screen rather than onboarding: Done goes back there.
+    var adding = false
 
     private enum Source: String, CaseIterable {
         case keystore = "Keystore file"
@@ -34,9 +37,9 @@ struct ImportIdentityView: View {
             footer
                 .padding(.horizontal, 20)
                 .padding(.bottom, 12)
-                .background(Color.ground)
+                .background(background)
         }
-        .background(Color.ground)
+        .background(background)
         .navigationTitle(imported ? "Identity" : "Import identity")
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(imported)
@@ -104,8 +107,12 @@ struct ImportIdentityView: View {
     @ViewBuilder
     private var footer: some View {
         if imported {
-            Button("Continue") {
-                Task { await model.finishOnboarding() }
+            Button(adding ? "Done" : "Continue") {
+                if adding {
+                    dismiss()
+                } else {
+                    Task { await model.finishOnboarding() }
+                }
             }
             .buttonStyle(PrimaryButtonStyle())
         } else {
@@ -122,6 +129,10 @@ struct ImportIdentityView: View {
             .disabled(!canImport || importing)
             .opacity(canImport ? 1 : 0.4)
         }
+    }
+
+    private var background: Color {
+        adding ? Color.sheet : Color.ground
     }
 
     // MARK: Actions
