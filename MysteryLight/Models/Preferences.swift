@@ -93,6 +93,8 @@ nonisolated struct SessionRecord: Codable, Identifiable, Sendable, Equatable {
     var bytesReceived: Int64
     var bytesSent: Int64
     var spent: Double
+    /// Address of the identity that paid. Nil for sessions recorded before identities could be switched.
+    var identity: String?
 }
 
 /// Small JSON files in the app's own container.

@@ -27,6 +27,7 @@ struct SettingsView: View {
             }
             .scrollDismissesKeyboard(.interactively)
         }
+        .task { await model.loadIdentities() }
         .alert("Export keystore", isPresented: $askingExportPassphrase) {
             SecureField("New passphrase", text: $exportPassphrase)
             Button("Cancel", role: .cancel) { exportPassphrase = "" }
@@ -55,6 +56,25 @@ struct SettingsView: View {
                         ValueRow(label: "Address", value: identity.address, monospaced: true)
                     }
                     ValueRow(label: "Registration", value: RegistrationLabel.text(identity))
+                    NavigationLink {
+                        IdentitiesView()
+                    } label: {
+                        HStack {
+                            Text("Identities")
+                                .foregroundStyle(Color.textPrimary)
+                            Spacer()
+                            if model.identities.count > 1 {
+                                Text("\(model.identities.count)")
+                                    .foregroundStyle(Color.textSecondary)
+                            }
+                            Image(systemName: "chevron.right")
+                                .font(.footnote.weight(.semibold))
+                                .foregroundStyle(Color.textTertiary)
+                        }
+                        .padding(.horizontal, 14)
+                        .frame(minHeight: 46)
+                        .contentShape(.rect)
+                    }
                     if let exportedFile {
                         ShareLink(item: exportedFile) {
                             actionRow("Share keystore file", systemImage: "square.and.arrow.up")

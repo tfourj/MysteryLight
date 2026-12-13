@@ -97,6 +97,28 @@ nonisolated final class NodeService: @unchecked Sendable {
         }
     }
 
+    /// Adds a new identity next to the existing ones.
+    func createNewIdentity() async throws -> IdentityInfo {
+        try await run("createNewIdentity") {
+            let node = try self.started()
+            let secret = try KeychainSecret.keystorePassphrase()
+            var error: NSError?
+            let address = node.createNewIdentity(secret, error: &error)
+            if let error { throw NodeError.from(error) }
+            return Self.info(try node.useIdentity(address, passphrase: secret))
+        }
+    }
+
+    /// Addresses of all identities on this device.
+    func identities() async throws -> [String] {
+        let data = try await run("identities") { try self.started().identities() }
+        return try JSONDecoder().decode([String].self, from: data)
+    }
+
+    func removeIdentity(_ address: String) async throws {
+        try await run("removeIdentity") { try self.started().removeIdentity(address) }
+    }
+
     func identity(_ address: String) async throws -> IdentityInfo {
         try await run("identity") {
             Self.info(try self.started().useIdentity(address, passphrase: try KeychainSecret.keystorePassphrase()))
