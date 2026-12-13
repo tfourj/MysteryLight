@@ -51,8 +51,15 @@ struct TopUpView: View {
         .task { await loadGateways() }
         .task(id: order?.id) { await trackOrder() }
         .sheet(item: $checkout) { page in
-            SafariView(url: page.url)
-                .ignoresSafeArea()
+            if page.inApp {
+                CheckoutView(url: page.url) {
+                    checkout = nil
+                    Task { await checkOrder() }
+                }
+            } else {
+                SafariView(url: page.url)
+                    .ignoresSafeArea()
+            }
         }
     }
 
@@ -189,7 +196,7 @@ struct TopUpView: View {
                 .buttonStyle(SecondaryButtonStyle(height: 48))
             } else if let url = URL(string: order.paymentURL) {
                 Button("Open checkout") {
-                    checkout = Checkout(id: order.id, url: url)
+                    checkout = Checkout(order: order, url: url)
                 }
                 .buttonStyle(PrimaryButtonStyle(height: 48))
             }
@@ -245,7 +252,7 @@ struct TopUpView: View {
             let created = try await model.createTopUp(method: method, amountUSD: amount, payCurrency: currency)
             order = created
             if let url = URL(string: created.paymentURL) {
-                checkout = Checkout(id: created.id, url: url)
+                checkout = Checkout(order: created, url: url)
             } else {
                 error = "The payment service did not return a checkout page."
             }
@@ -269,6 +276,15 @@ struct TopUpView: View {
                 return
             }
             if updated.isFailed { return }
+        }
+    }
+
+    /// Checks the order once, right after the checkout page returns.
+    private func checkOrder() async {
+        guard let id = order?.id, let updated = try? await model.topUp(id: id), order?.id == id else { return }
+        order = updated
+        if updated.isPaid {
+            await model.refreshBalance()
         }
     }
 
@@ -296,6 +312,15 @@ struct TopUpView: View {
 private struct Checkout: Identifiable {
     var id: String
     var url: URL
+    /// Card and PayPal checkouts open in the app, which closes them when the payment ends.
+    /// Crypto stays in Safari, where wallet links and saved logins work.
+    var inApp: Bool
+
+    init(order: TopUpOrder, url: URL) {
+        id = order.id
+        self.url = url
+        inApp = order.gateway != TopUpMethod.crypto.rawValue
+    }
 }
 
 /// Address and QR code for sending MYST on Polygon straight to the channel.
@@ -351,7 +376,7 @@ private struct MystDeposit: View {
     }
 }
 
-/// Checkout page in Safari, so the payment provider's sign-in and saved cards work as usual.
+/// Crypto checkout page in Safari, so wallet links and saved logins work as usual.
 private struct SafariView: UIViewControllerRepresentable {
     var url: URL
 
