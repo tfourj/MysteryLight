@@ -75,6 +75,13 @@ struct TopUpSection: View {
         let gateway = gateways?.first { $0.name == method.rawValue }
         if let order, order.gateway == method.rawValue {
             orderStatus(order)
+        } else if let balance = model.balance, balance >= Self.balanceLimit {
+            Text("PayPal and card top-ups work while the balance is under \(Format.myst(Self.balanceLimit, digits: 0)).")
+                .font(.subheadline)
+                .foregroundStyle(Color.textSecondary)
+                .padding(14)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Color.row, in: .rect(cornerRadius: 14))
         } else if let gateway {
             amounts(gateway)
             Button {
@@ -209,6 +216,9 @@ struct TopUpSection: View {
             if updated.isFailed { return }
         }
     }
+
+    /// The payment service refuses PayPal and card orders at or above this balance.
+    private static let balanceLimit = 50.0
 
     // MARK: Formatting
 
