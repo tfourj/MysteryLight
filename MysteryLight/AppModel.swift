@@ -35,6 +35,8 @@ final class AppModel {
     private(set) var recentTargets: [ConnectTarget]
     private(set) var savedProviders: Set<String>
     private(set) var sessions: [SessionRecord]
+    /// Paid top-ups of all identities, newest first.
+    private(set) var topUps: [TopUpRecord]
     /// Addresses of all identities on this device, loaded by the identities screen.
     private(set) var identities: [String] = []
     var connectError: String?
@@ -76,6 +78,7 @@ final class AppModel {
         static let saved = "saved-providers.json"
         static let sessions = "sessions.json"
         static let balance = "balance.json"
+        static let topUps = "topups.json"
     }
 
     /// Last balance of each identity, shown at launch and after a switch until a new one is fetched.
@@ -89,6 +92,7 @@ final class AppModel {
         sessions = LocalStore.load([SessionRecord].self, from: Files.sessions) ?? []
         originalLocation = LocalStore.load(PublicLocation.self, from: Files.originalLocation)
         cachedBalances = LocalStore.load([String: Double].self, from: Files.balance) ?? [:]
+        topUps = LocalStore.load([TopUpRecord].self, from: Files.topUps) ?? []
 
         tunnel.onSessionEnded = { [weak self] snapshot in
             self?.recordSession(snapshot)
@@ -233,7 +237,47 @@ final class AppModel {
 
     func topUp(id: String) async throws -> TopUpOrder {
         guard let identity else { throw NodeError.message("No identity") }
-        return try await node.topUp(identity.address, id: id)
+        let order = try await node.topUp(identity.address, id: id)
+        recordTopUps([order], identity: identity.address)
+        return order
+    }
+
+    /// Adds the identity's paid orders to the history. Keeps what is there when the fetch fails.
+    func loadTopUps() async {
+        guard let identity, let orders = try? await node.topUps(identity.address) else { return }
+        recordTopUps(orders, identity: identity.address)
+    }
+
+    /// Sessions and paid top-ups of the current identity, newest first. Top-ups without a date go last.
+    var walletEntries: [WalletEntry] {
+        let entries = identitySessions.map(WalletEntry.session)
+            + topUps.filter { $0.identity == identity?.address }.map(WalletEntry.topUp)
+        return entries.sorted { ($0.date ?? .distantPast) > ($1.date ?? .distantPast) }
+    }
+
+    private func recordTopUps(_ orders: [TopUpOrder], identity address: String) {
+        var records = topUps
+        for order in orders where order.isPaid {
+            let date = order.createdDate
+            if let index = records.firstIndex(where: { $0.id == order.id }) {
+                // The payment service's date wins over when the app saw the order paid.
+                if let date { records[index].date = date }
+                continue
+            }
+            // An order seen paid while the app watches it has just been paid.
+            let seenNow = orders.count == 1 ? Date() : nil
+            records.append(TopUpRecord(
+                id: order.id,
+                identity: address,
+                gateway: order.gateway,
+                myst: Double(order.receiveMYST) ?? 0,
+                date: date ?? seenNow
+            ))
+        }
+        records.sort { ($0.date ?? .distantPast) > ($1.date ?? .distantPast) }
+        guard records != topUps else { return }
+        topUps = records
+        LocalStore.save(topUps, to: Files.topUps)
     }
 
     /// Removes identities, node data and history. The app starts over at onboarding.

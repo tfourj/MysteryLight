@@ -3,10 +3,13 @@ package mlcore
 import (
 	"encoding/json"
 	"fmt"
+	"runtime"
 	"strings"
 
 	"github.com/mysteriumnetwork/node/identity"
+	"github.com/mysteriumnetwork/node/metadata"
 	"github.com/mysteriumnetwork/node/pilvytis"
+	"github.com/mysteriumnetwork/node/requests"
 	"github.com/mysteriumnetwork/payments/exchange"
 )
 
@@ -29,6 +32,8 @@ type TopUpOrder struct {
 	OrderTotal  string `json:"order_total"`
 	Currency    string `json:"currency"`
 	PaymentURL  string `json:"payment_url"`
+	// CreatedAt is when the order was made, in RFC 3339, if the payment service says.
+	CreatedAt string `json:"created_at,omitempty"`
 }
 
 // TopUpGateways returns the gateways that can top up the balance, as JSON, with amounts in USD.
@@ -121,4 +126,38 @@ func newTopUpOrder(o pilvytis.GatewayOrderResponse) TopUpOrder {
 		Currency:    o.Currency,
 		PaymentURL:  url,
 	}
+}
+
+// TopUps returns the identity's orders as JSON. The node's own call drops the order dates,
+// so this reads the same list from the payment service directly.
+func (n *Node) TopUps(address string) ([]byte, error) {
+	id := identity.FromAddress(address)
+	req, err := requests.NewSignedGetRequest(n.pilvytisURL, "api/v2/payment/orders", n.di.SignerFactory(id))
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("X-Origin-Country", n.di.LocationResolver.GetOrigin().Country)
+	req.Header.Set("X-Origin-OS", runtime.GOOS)
+	req.Header.Set("X-Origin-Node-Version", metadata.VersionAsString())
+
+	var raw []json.RawMessage
+	if err := n.di.HTTPClient.DoRequestAndParseResponse(req, &raw); err != nil {
+		return nil, fmt.Errorf("could not get the orders: %w", err)
+	}
+
+	orders := make([]TopUpOrder, 0, len(raw))
+	for _, item := range raw {
+		var order pilvytis.GatewayOrderResponse
+		if err := json.Unmarshal(item, &order); err != nil {
+			continue
+		}
+		var dates struct {
+			CreatedAt string `json:"created_at"`
+		}
+		_ = json.Unmarshal(item, &dates)
+		result := newTopUpOrder(order)
+		result.CreatedAt = dates.CreatedAt
+		orders = append(orders, result)
+	}
+	return json.Marshal(orders)
 }
