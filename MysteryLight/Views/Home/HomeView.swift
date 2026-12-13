@@ -22,10 +22,16 @@ struct HomeView: View {
                 ConnectedStatus(
                     snapshot: model.tunnel.snapshot,
                     original: model.originalLocation,
-                    location: model.publicLocation
+                    location: model.publicLocation,
+                    hideIP: model.preferences.hideIPs
                 )
             } else {
-                DisconnectedStatus(status: status, phase: model.tunnel.snapshot.phase, location: model.publicLocation)
+                DisconnectedStatus(
+                    status: status,
+                    phase: model.tunnel.snapshot.phase,
+                    location: model.publicLocation,
+                    hideIP: model.preferences.hideIPs
+                )
             }
             Spacer(minLength: 24)
 

@@ -6,6 +6,7 @@ struct DisconnectedStatus: View {
     var status: NEVPNStatus
     var phase: String
     var location: PublicLocation?
+    var hideIP = false
 
     private var working: Bool {
         [.connecting, .reasserting, .disconnecting].contains(status)
@@ -30,7 +31,7 @@ struct DisconnectedStatus: View {
                 .foregroundStyle(Color.textPrimary)
                 .contentTransition(.opacity)
 
-            IPLine(location: location)
+            IPLine(location: location, hidden: hideIP)
         }
         .animation(.default, value: working)
     }
@@ -59,6 +60,7 @@ struct ConnectedStatus: View {
     var snapshot: TunnelSnapshot
     var original: PublicLocation?
     var location: PublicLocation?
+    var hideIP = false
 
     var body: some View {
         VStack(spacing: 14) {
@@ -76,7 +78,7 @@ struct ConnectedStatus: View {
                 .foregroundStyle(Color.textPrimary)
                 .contentTransition(.numericText())
 
-            IPChange(original: original, current: location)
+            IPChange(original: original, current: location, hidden: hideIP)
 
             HStack(spacing: 0) {
                 stat("Download", Format.bytes(snapshot.bytesReceived))
@@ -117,6 +119,7 @@ struct ConnectedStatus: View {
 struct IPChange: View {
     var original: PublicLocation?
     var current: PublicLocation?
+    var hidden = false
 
     var body: some View {
         Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 6) {
@@ -147,27 +150,58 @@ struct IPChange: View {
     private func address(_ location: PublicLocation) -> some View {
         Text(location.country.isEmpty ? location.ip : "\(location.ip) · \(location.country)")
             .font(.subheadline.monospaced())
+            .concealed(hidden)
     }
 }
 
 /// Public IP and country, as seen from the internet.
 struct IPLine: View {
     var location: PublicLocation?
+    var hidden = false
 
     var body: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: hidden ? 12 : 6) {
             Text("IP")
                 .foregroundStyle(Color.textTertiary)
-            Text(location?.ip ?? "–")
-                .font(.subheadline.monospaced())
-                .foregroundStyle(Color.textSecondary)
-            if let country = location?.country, !country.isEmpty {
-                Text("·").foregroundStyle(Color.textTertiary)
-                Text(country)
+            HStack(spacing: 6) {
+                Text(location?.ip ?? "–")
                     .font(.subheadline.monospaced())
                     .foregroundStyle(Color.textSecondary)
+                if let country = location?.country, !country.isEmpty {
+                    Text("·").foregroundStyle(Color.textTertiary)
+                    Text(country)
+                        .font(.subheadline.monospaced())
+                        .foregroundStyle(Color.textSecondary)
+                }
             }
+            .concealed(hidden && location != nil)
         }
         .font(.subheadline)
+    }
+}
+
+/// Covers text with a frosted box, for the Hide IP addresses setting.
+private struct Concealed: ViewModifier {
+    var hidden: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .blur(radius: hidden ? 6 : 0)
+            .overlay {
+                if hidden {
+                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                        .fill(.ultraThinMaterial)
+                        .padding(.horizontal, -5)
+                        .padding(.vertical, -3)
+                }
+            }
+            .accessibilityHidden(hidden)
+            .animation(.default, value: hidden)
+    }
+}
+
+extension View {
+    fileprivate func concealed(_ hidden: Bool) -> some View {
+        modifier(Concealed(hidden: hidden))
     }
 }
