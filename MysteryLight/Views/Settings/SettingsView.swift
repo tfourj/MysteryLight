@@ -8,6 +8,7 @@ struct SettingsView: View {
     @State private var exportedFile: URL?
     @State private var exportError: String?
     @State private var confirmingReset = false
+    @State private var showingTransfer = false
 
     var body: some View {
         @Bindable var model = model
@@ -28,6 +29,9 @@ struct SettingsView: View {
             .scrollDismissesKeyboard(.interactively)
         }
         .task { await model.loadIdentities() }
+        .sheet(isPresented: $showingTransfer) {
+            TransferCodeView()
+        }
         .alert("Export keystore", isPresented: $askingExportPassphrase) {
             SecureField("New passphrase", text: $exportPassphrase)
             Button("Cancel", role: .cancel) { exportPassphrase = "" }
@@ -85,6 +89,15 @@ struct SettingsView: View {
                         } label: {
                             actionRow("Export keystore", systemImage: "key")
                         }
+                    }
+                    Button {
+                        Task {
+                            if await OwnerCheck.confirm(reason: "Show the code that moves this identity to another phone.") {
+                                showingTransfer = true
+                            }
+                        }
+                    } label: {
+                        actionRow("Transfer to another phone", systemImage: "qrcode")
                     }
                 }
                 if let exportError {
