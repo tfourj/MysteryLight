@@ -22,13 +22,18 @@ nonisolated struct IdentityInfo: Codable, Sendable, Equatable {
 /// stuck network call can never hold the UI.
 nonisolated final class NodeService: @unchecked Sendable {
     private let queue = DispatchQueue(label: "com.tfourj.MysteryLight.node", attributes: .concurrent)
-    private let lock = NSLock()
+    private let condition = NSCondition()
     private var startedNode: MlcoreNode?
     private let logger = Logger(subsystem: "com.tfourj.MysteryLight", category: "node")
 
     private var node: MlcoreNode? {
-        get { lock.withLock { startedNode } }
-        set { lock.withLock { startedNode = newValue } }
+        get { condition.withLock { startedNode } }
+        set {
+            condition.withLock {
+                startedNode = newValue
+                condition.broadcast()
+            }
+        }
     }
 
     /// Node data stays out of the App Group: iOS kills a suspended app that holds a file lock
@@ -123,9 +128,14 @@ nonisolated final class NodeService: @unchecked Sendable {
         try await run("register") { try self.started().registerIdentity(address) }
     }
 
+    /// Waits for `start`, so screens opened during startup load once the node is up.
     private func started() throws -> MlcoreNode {
-        guard let node else { throw NodeError.message("The node is not running") }
-        return node
+        condition.lock()
+        defer { condition.unlock() }
+        let deadline = Date().addingTimeInterval(60)
+        while startedNode == nil, condition.wait(until: deadline) {}
+        guard let startedNode else { throw NodeError.message("The node is not running") }
+        return startedNode
     }
 
     /// Runs a Go call off the main thread. After `timeout` seconds the caller gets an error; the
