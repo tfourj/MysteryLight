@@ -22,6 +22,8 @@ final class TunnelController {
     private var statusObserver: NSObjectProtocol?
     private var pollTask: Task<Void, Never>?
     private var wasConnected = false
+    /// Whether a status request went unanswered this session, so it is logged once.
+    private var loggedTimeout = false
 
     func load() async {
         do {
@@ -195,17 +197,40 @@ final class TunnelController {
             return
         }
 
-        let data: Data? = await withCheckedContinuation { continuation in
+        let reply = await Self.message(command, to: session)
+        if case .data(let data) = reply, let decoded = try? JSONDecoder().decode(TunnelSnapshot.self, from: data) {
+            snapshot = decoded
+            return
+        }
+        // The extension can miss messages, for example ones sent while it is still starting.
+        // Its file is at most two seconds old.
+        if case .timedOut = reply, !loggedTimeout {
+            loggedTimeout = true
+            AppLog.app.warning("Tunnel did not answer a status request, reading its file", category: "vpn")
+        }
+        readSnapshotFile()
+    }
+
+    private enum Reply: Sendable {
+        case data(Data)
+        case empty
+        case timedOut
+    }
+
+    /// Sends a message and waits up to two seconds: iOS may never call the reply handler.
+    private static func message(_ command: TunnelCommand, to session: NETunnelProviderSession) async -> Reply {
+        await withCheckedContinuation { continuation in
+            let once = ReplyOnce(continuation)
             do {
                 try session.sendProviderMessage(Data(command.rawValue.utf8)) { response in
-                    continuation.resume(returning: response)
+                    once.resume(response.map(Reply.data) ?? .empty)
                 }
             } catch {
-                continuation.resume(returning: nil)
+                once.resume(.empty)
             }
-        }
-        if let data, let decoded = try? JSONDecoder().decode(TunnelSnapshot.self, from: data) {
-            snapshot = decoded
+            DispatchQueue.global().asyncAfter(deadline: .now() + 2) {
+                once.resume(.timedOut)
+            }
         }
     }
 
@@ -230,5 +255,23 @@ extension NEVPNStatus {
         case .disconnecting: "Disconnecting"
         @unknown default: "Unknown"
         }
+    }
+}
+
+/// Resumes a continuation once: with the reply, or after the timeout, whichever comes first.
+nonisolated private final class ReplyOnce<T: Sendable>: @unchecked Sendable {
+    private let lock = NSLock()
+    private var continuation: CheckedContinuation<T, Never>?
+
+    init(_ continuation: CheckedContinuation<T, Never>) {
+        self.continuation = continuation
+    }
+
+    func resume(_ value: T) {
+        let pending = lock.withLock {
+            defer { continuation = nil }
+            return continuation
+        }
+        pending?.resume(returning: value)
     }
 }
