@@ -92,6 +92,7 @@ final class AppModel {
     private func runBootstrap() async {
         await tunnel.load()
         Task { await refreshPublicLocation() }
+        Task { await loadCachedProposals() }
 
         // Home only needs the tunnel status, so with an identity it shows right away and node
         // data fills in once the node is up.
@@ -196,17 +197,20 @@ final class AppModel {
         _ = await (proposals, balance)
     }
 
+    /// Fills the list from disk, so Home and Locations have nodes while the node starts.
+    private func loadCachedProposals() async {
+        guard proposals.isEmpty else { return }
+        let cached = await Task.detached(priority: .userInitiated) {
+            LocalStore.load([Proposal].self, from: Files.proposals)
+        }.value
+        if let cached, proposals.isEmpty {
+            proposals = cached
+        }
+    }
+
     /// Shows the cached list first, so Locations is filled even while a slow fetch runs.
     func loadProposals() async {
-        if proposals.isEmpty {
-            let cached = await Task.detached(priority: .userInitiated) {
-                LocalStore.load([Proposal].self, from: Files.proposals)
-            }.value
-            if let cached, proposals.isEmpty {
-                proposals = cached
-            }
-        }
-
+        await loadCachedProposals()
         proposalsLoading = true
         defer { proposalsLoading = false }
         do {
