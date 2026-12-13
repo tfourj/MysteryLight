@@ -3,8 +3,11 @@ package mlcore
 import (
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/ethereum/go-ethereum/accounts/keystore"
+	gethcrypto "github.com/ethereum/go-ethereum/crypto"
+	"github.com/google/uuid"
 )
 
 // Identity is an unlocked Mysterium identity.
@@ -64,4 +67,29 @@ func (n *Node) UseIdentity(address, passphrase string) (*Identity, error) {
 		ChannelAddress:     channel.Hex(),
 		RegistrationStatus: status.String(),
 	}, nil
+}
+
+// ImportPrivateKey imports a raw secp256k1 private key in hex, with or without 0x, and stores
+// it encrypted with newPassphrase.
+func (n *Node) ImportPrivateKey(hexKey, newPassphrase string) (string, error) {
+	privateKey, err := gethcrypto.HexToECDSA(strings.TrimPrefix(strings.TrimSpace(hexKey), "0x"))
+	if err != nil {
+		return "", errors.New("not a valid private key")
+	}
+
+	id, err := uuid.NewRandom()
+	if err != nil {
+		return "", err
+	}
+	key := &keystore.Key{
+		Id:         id,
+		Address:    gethcrypto.PubkeyToAddress(privateKey.PublicKey),
+		PrivateKey: privateKey,
+	}
+
+	keystoreJSON, err := keystore.EncryptKey(key, newPassphrase, keystore.LightScryptN, keystore.LightScryptP)
+	if err != nil {
+		return "", err
+	}
+	return n.ImportIdentity(keystoreJSON, newPassphrase, newPassphrase)
 }

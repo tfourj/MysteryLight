@@ -36,10 +36,12 @@ type proposalRepository interface {
 	Proposals(filter *proposal.Filter) ([]proposal.PricedServiceProposal, error)
 }
 
-// Options configures a node. Zero values mean mainnet and info logging.
+// Options configures a node. Zero values mean mainnet, info logging and a keystore in the data dir.
+// KeystoreDir lets the app and the tunnel share identities.
 type Options struct {
-	Network  string
-	LogLevel string
+	Network     string
+	LogLevel    string
+	KeystoreDir string
 }
 
 // NewOptions returns default options.
@@ -56,6 +58,7 @@ type Node struct {
 	identityManager   identity.Manager
 	identityMover     *identity.Mover
 	identityRegistry  registry.IdentityRegistry
+	transactor        *registry.Transactor
 	channels          *paymentClient.MultiChainAddressProvider
 	balanceTracker    *pingpong.ConsumerBalanceTracker
 	proposals         proposalRepository
@@ -83,6 +86,10 @@ func NewNode(dataDir string, opts *Options, tunnel TunnelSetup) (*Node, error) {
 	}
 
 	nodeDir := filepath.Join(dataDir, ".mysterium")
+	keystoreDir := opts.KeystoreDir
+	if keystoreDir == "" {
+		keystoreDir = filepath.Join(nodeDir, "keystore")
+	}
 	if err := loadUserConfig(nodeDir); err != nil {
 		return nil, err
 	}
@@ -118,7 +125,7 @@ func NewNode(dataDir string, opts *Options, tunnel TunnelSetup) (*Node, error) {
 		Directories: node.OptionsDirectory{
 			Data:     nodeDir,
 			Storage:  filepath.Join(nodeDir, "db"),
-			Keystore: filepath.Join(nodeDir, "keystore"),
+			Keystore: keystoreDir,
 			Runtime:  dataDir,
 		},
 		SwarmDialerDNSHeadstart: 1500 * time.Millisecond,
@@ -187,6 +194,7 @@ func NewNode(dataDir string, opts *Options, tunnel TunnelSetup) (*Node, error) {
 		identityManager:   di.IdentityManager,
 		identityMover:     di.IdentityMover,
 		identityRegistry:  di.IdentityRegistry,
+		transactor:        di.Transactor,
 		channels:          di.AddressProvider,
 		balanceTracker:    di.ConsumerBalanceTracker,
 		proposals:         di.ProposalRepository,
@@ -347,4 +355,9 @@ func (n *Node) OnStatistics(cb StatisticsCallback) {
 // Balance returns the cached MYST balance of an identity.
 func (n *Node) Balance(address string) float64 {
 	return crypto.BigMystToFloat(n.balanceTracker.GetBalance(n.chainID, identity.FromAddress(address)))
+}
+
+// RefreshBalance fetches the balance from Hermes and returns it.
+func (n *Node) RefreshBalance(address string) float64 {
+	return crypto.BigMystToFloat(n.balanceTracker.ForceBalanceUpdateCached(n.chainID, identity.FromAddress(address)))
 }

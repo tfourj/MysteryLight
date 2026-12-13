@@ -4,6 +4,7 @@ go 1.26.10
 
 require (
 	github.com/ethereum/go-ethereum v1.13.5
+	github.com/google/uuid v1.6.0
 	github.com/mysteriumnetwork/node v0.0.0-00010101000000-000000000000
 	github.com/mysteriumnetwork/payments v1.0.1-0.20231124140312-2092954a0c54
 	github.com/rs/zerolog v1.31.0
@@ -90,7 +91,6 @@ require (
 	github.com/google/go-cmp v0.7.0 // indirect
 	github.com/google/go-github/v28 v28.1.1 // indirect
 	github.com/google/go-querystring v1.1.0 // indirect
-	github.com/google/uuid v1.6.0 // indirect
 	github.com/gorilla/websocket v1.5.3 // indirect
 	github.com/holiman/uint256 v1.2.3 // indirect
 	github.com/huin/goupnp v1.3.0 // indirect
