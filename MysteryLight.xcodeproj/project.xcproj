@@ -12,11 +12,21 @@
   },
   "files": [
     { "kind": "folder", "path": "MysteryLight", "target-membership": [ "MysteryLight" ] },
+    { "kind": "folder", "path": "MysteryLightTunnel", "target-membership": [ "MysteryLightTunnel" ] },
+    { "kind": "folder", "path": "Shared", "target-membership": [ "MysteryLight", "MysteryLightTunnel" ] },
+    { "kind": "folder", "path": "Config" },
     {
+      "kind": "group",
+      "path": "Frameworks",
+      "children": [
+        { "path": "MysteriumCore.xcframework", "target-membership": [ "MysteryLightTunnel/frameworks" ] },
+      ],
+    }, {
       "kind": "group",
       "name": "Products",
       "children": [
         { "path": "<PRODUCTS>/MysteryLight.app", "id": "82CCE3FB30CEB8C600BBF902", "type": "wrapper.application", "index": false },
+        { "path": "<PRODUCTS>/MysteryLightTunnel.appex", "id": "E1A0000000000000000000A1", "type": "wrapper.app-extension", "index": false, "target-membership": [ { "build-phase": "MysteryLight/copy/Embed Foundation Extensions", "header-preservation": "remove-on-copy" } ] },
       ],
     },
   ],
@@ -26,14 +36,23 @@
       "id": "82CCE3FA30CEB8C600BBF902",
       "product": "Products/MysteryLight.app",
       "product-type": "application",
+      "dependencies": [
+        "MysteryLightTunnel",
+      ],
       "build-phases": [
         "compile-sources",
         "frameworks",
         "resources",
+        {
+          "kind": "copy",
+          "name": "Embed Foundation Extensions",
+          "bundle-base-path": "plugins-directory",
+        },
       ],
       "build-settings": {
         "ASSETCATALOG_COMPILER_APPICON_NAME": "AppIcon",
         "ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME": "AccentColor",
+        "CODE_SIGN_ENTITLEMENTS": "Config/MysteryLight.entitlements",
         "CODE_SIGN_STYLE": "Automatic",
         "CURRENT_PROJECT_VERSION": "1",
         "DEVELOPMENT_TEAM": "83KL373Z2M",
@@ -55,6 +74,42 @@
         "SWIFT_APPROACHABLE_CONCURRENCY": "YES",
         "SWIFT_DEFAULT_ACTOR_ISOLATION": "MainActor",
         "SWIFT_EMIT_LOC_STRINGS": "YES",
+        "SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY": "YES",
+        "SWIFT_VERSION": "5.0",
+        "TARGETED_DEVICE_FAMILY": "1,2",
+      },
+    }, {
+      "name": "MysteryLightTunnel",
+      "id": "E1A0000000000000000000F1",
+      "product": "Products/MysteryLightTunnel.appex",
+      "product-type": "app-extension",
+      "build-phases": [
+        "compile-sources",
+        "frameworks",
+        "resources",
+      ],
+      "build-settings": {
+        "CODE_SIGN_ENTITLEMENTS": "Config/MysteryLightTunnel.entitlements",
+        "CODE_SIGN_STYLE": "Automatic",
+        "CURRENT_PROJECT_VERSION": "1",
+        "DEVELOPMENT_TEAM": "83KL373Z2M",
+        "GENERATE_INFOPLIST_FILE": "YES",
+        "INFOPLIST_FILE": "Config/MysteryLightTunnel-Info.plist",
+        "INFOPLIST_KEY_CFBundleDisplayName": "MysteryLightTunnel",
+        "LD_RUNPATH_SEARCH_PATHS": [
+          "$(inherited)",
+          "@executable_path/Frameworks",
+          "@executable_path/../../Frameworks",
+        ],
+        "MARKETING_VERSION": "1.0",
+        "OTHER_LDFLAGS": [
+          "$(inherited)",
+          "-lresolv",
+        ],
+        "PRODUCT_BUNDLE_IDENTIFIER": "com.tfourj.MysteryLight.Tunnel",
+        "PRODUCT_NAME": "$(TARGET_NAME)",
+        "SKIP_INSTALL": "YES",
+        "SWIFT_APPROACHABLE_CONCURRENCY": "YES",
         "SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY": "YES",
         "SWIFT_VERSION": "5.0",
         "TARGETED_DEVICE_FAMILY": "1,2",
