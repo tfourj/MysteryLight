@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 
 /// Matches the Locations search against countries and nodes. Case and accents are ignored, so
 /// "turkiye" finds Türkiye, and common English names work too, so "turkey" finds it as well.
@@ -31,9 +32,40 @@ nonisolated enum LocationSearch {
     /// `place` for a city or region, `node` for an ISP or node ID.
     static func rank(node: Proposal, query: String) -> Rank? {
         guard !query.isEmpty else { return nil }
-        if normalize(node.city).contains(query) || normalize(node.region).contains(query) { return .place }
-        if normalize(node.isp).contains(query) || node.providerId.lowercased().contains(query) { return .node }
+        if contains(folded(node.city), query) || contains(folded(node.region), query) { return .place }
+        if contains(folded(node.isp), query) || contains(folded(node.providerId), query) { return .node }
         return nil
+    }
+
+    /// Node fields folded once: thousands of nodes share a few cities and ISPs, and folding them
+    /// again on every keystroke made typing lag.
+    private static let foldCache = Mutex<[String: String]>([:])
+
+    /// Byte comparison of two folded strings, far faster than `String.contains` over thousands of nodes.
+    private static func contains(_ text: String, _ query: String) -> Bool {
+        var text = text, query = query
+        return text.withUTF8 { t in
+            query.withUTF8 { q in
+                guard !q.isEmpty, q.count <= t.count else { return q.isEmpty }
+                let first = q[0]
+                for start in 0...(t.count - q.count) where t[start] == first {
+                    var index = 1
+                    while index < q.count, t[start + index] == q[index] { index += 1 }
+                    if index == q.count { return true }
+                }
+                return false
+            }
+        }
+    }
+
+    private static func folded(_ text: String) -> String {
+        if text.isEmpty { return text }
+        return foldCache.withLock { cache in
+            if let value = cache[text] { return value }
+            let value = normalize(text)
+            cache[text] = value
+            return value
+        }
     }
 
     /// The name in the phone's language, in English, and other common English names.
