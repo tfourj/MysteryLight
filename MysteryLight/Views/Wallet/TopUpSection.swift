@@ -2,7 +2,7 @@ import SafariServices
 import SwiftUI
 import UIKit
 
-/// Top up with PayPal or a card through Mysterium's payment service, or by sending MYST directly.
+/// Top up with PayPal, a card or crypto through Mysterium's payment service, or by sending MYST directly.
 struct TopUpSection: View {
     @Environment(AppModel.self) private var model
     var identity: IdentityInfo
@@ -10,6 +10,7 @@ struct TopUpSection: View {
     @State private var gateways: [TopUpGateway]?
     @State private var choice = Choice.myst
     @State private var amount: Double?
+    @State private var coin: String?
     @State private var creating = false
     @State private var error: String?
     @State private var order: TopUpOrder?
@@ -76,7 +77,7 @@ struct TopUpSection: View {
         if let order, order.gateway == method.rawValue {
             orderStatus(order)
         } else if let balance = model.balance, balance >= Self.balanceLimit {
-            Text("PayPal and card top-ups work while the balance is under \(Format.myst(Self.balanceLimit, digits: 0)).")
+            Text("PayPal, card and crypto top-ups work while the balance is under \(Format.myst(Self.balanceLimit, digits: 0)).")
                 .font(.subheadline)
                 .foregroundStyle(Color.textSecondary)
                 .padding(14)
@@ -84,6 +85,9 @@ struct TopUpSection: View {
                 .background(Color.row, in: .rect(cornerRadius: 14))
         } else if let gateway {
             amounts(gateway)
+            if method == .crypto {
+                coins(gateway)
+            }
             Button {
                 Task { await pay(method) }
             } label: {
@@ -94,8 +98,8 @@ struct TopUpSection: View {
                 }
             }
             .buttonStyle(PrimaryButtonStyle(height: 48))
-            .disabled(amount == nil || creating)
-            .opacity(amount == nil ? 0.4 : 1)
+            .disabled(!canPay(method) || creating)
+            .opacity(canPay(method) ? 1 : 0.4)
             .padding(.top, 4)
         }
         if let error {
@@ -128,6 +132,24 @@ struct TopUpSection: View {
         }
     }
 
+    private func coins(_ gateway: TopUpGateway) -> some View {
+        HStack(spacing: 6) {
+            ForEach(Self.coins(gateway), id: \.self) { value in
+                Button {
+                    coin = value
+                } label: {
+                    Text(value)
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(value == coin ? Color.ground : Color.textPrimary)
+                        .frame(maxWidth: .infinity, minHeight: 36)
+                        .background(value == coin ? Color.textPrimary : Color.control, in: .rect(cornerRadius: 10))
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.top, 4)
+    }
+
     private func orderStatus(_ order: TopUpOrder) -> some View {
         VStack(spacing: 8) {
             RowGroup {
@@ -136,7 +158,7 @@ struct TopUpSection: View {
                     ValueRow(label: "You get", value: Format.myst(myst))
                 }
                 if !order.orderTotal.isEmpty {
-                    ValueRow(label: "Total", value: "\(order.orderTotal) \(order.payCurrency)")
+                    ValueRow(label: "Total", value: "\(order.orderTotal) \(order.currency)")
                 }
             }
             if order.isFinished {
@@ -155,7 +177,15 @@ struct TopUpSection: View {
 
     private func payTitle(_ method: TopUpMethod) -> String {
         guard let amount else { return "Pay" }
-        return method == .paypal ? "Pay \(Self.usd(amount)) with PayPal" : "Pay \(Self.usd(amount))"
+        switch method {
+        case .paypal: return "Pay \(Self.usd(amount)) with PayPal"
+        case .card: return "Pay \(Self.usd(amount))"
+        case .crypto: return coin.map { "Pay \(Self.usd(amount)) in \($0)" } ?? "Pay \(Self.usd(amount))"
+        }
+    }
+
+    private func canPay(_ method: TopUpMethod) -> Bool {
+        amount != nil && (method != .crypto || coin != nil)
     }
 
     // MARK: Actions
@@ -165,6 +195,9 @@ struct TopUpSection: View {
         error = nil
         if case .method(let method) = item {
             let suggested = gateways?.first { $0.name == method.rawValue }?.suggested ?? []
+            if method == .crypto, coin == nil, let gateway = gateways?.first(where: { $0.name == method.rawValue }) {
+                coin = Self.coins(gateway).first
+            }
             if let amount, suggested.contains(amount) { return }
             amount = suggested.dropFirst().first ?? suggested.first
         }
@@ -187,7 +220,8 @@ struct TopUpSection: View {
         creating = true
         error = nil
         do {
-            let created = try await model.createTopUp(method: method, amountUSD: amount)
+            let currency = method == .crypto ? coin ?? "BTC" : "USD"
+            let created = try await model.createTopUp(method: method, amountUSD: amount, payCurrency: currency)
             order = created
             if let url = URL(string: created.paymentURL) {
                 checkout = Checkout(id: created.id, url: url)
@@ -221,6 +255,11 @@ struct TopUpSection: View {
     private static let balanceLimit = 50.0
 
     // MARK: Formatting
+
+    /// Coins to pay with. MYST has its own tab, so it is left out here.
+    private static func coins(_ gateway: TopUpGateway) -> [String] {
+        gateway.currencies.filter { $0 != "MYST" }
+    }
 
     private static func usd(_ value: Double) -> String {
         value.formatted(.currency(code: "USD"))

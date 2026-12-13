@@ -19,6 +19,7 @@ nonisolated struct TopUpOrder: Codable, Sendable, Equatable, Identifiable {
     var payAmount: String
     var payCurrency: String
     var orderTotal: String
+    var currency: String
     var paymentURL: String
 
     enum CodingKeys: String, CodingKey {
@@ -27,6 +28,7 @@ nonisolated struct TopUpOrder: Codable, Sendable, Equatable, Identifiable {
         case payAmount = "pay_amount"
         case payCurrency = "pay_currency"
         case orderTotal = "order_total"
+        case currency
         case paymentURL = "payment_url"
     }
 
@@ -39,6 +41,7 @@ nonisolated struct TopUpOrder: Codable, Sendable, Equatable, Identifiable {
 nonisolated enum TopUpMethod: String, CaseIterable, Identifiable, Sendable {
     case paypal
     case card = "stripe"
+    case crypto = "coingate"
 
     var id: String { rawValue }
 
@@ -46,6 +49,7 @@ nonisolated enum TopUpMethod: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .paypal: "PayPal"
         case .card: "Card"
+        case .crypto: "Crypto"
         }
     }
 }
