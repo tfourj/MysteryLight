@@ -231,6 +231,10 @@ nonisolated enum NodeError: LocalizedError {
         if text.contains("could not decrypt key") {
             return .message("Wrong passphrase for this keystore.")
         }
+        // The payment service answers with "... [error_code] Message for people".
+        if let range = text.range(of: #"\[[a-z_]+\] "#, options: .regularExpression) {
+            return .message(String(text[range.upperBound...]))
+        }
         return .message(text)
     }
 }
