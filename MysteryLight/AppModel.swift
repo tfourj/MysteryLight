@@ -279,6 +279,14 @@ final class AppModel {
         proposals.first { $0.providerId == providerID }
     }
 
+    /// IP type of the node the tunnel is connected to. Nil until the tunnel reports the node,
+    /// "Unknown" when the node is not in the list.
+    var connectedIPType: String? {
+        let providerID = tunnel.snapshot.providerID
+        guard !providerID.isEmpty else { return nil }
+        return proposal(providerID)?.ipTypeLabel ?? "Unknown"
+    }
+
     func isSaved(_ providerID: String) -> Bool {
         savedProviders.contains(providerID)
     }

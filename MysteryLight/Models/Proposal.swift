@@ -20,6 +20,11 @@ nonisolated struct Proposal: Codable, Sendable, Identifiable, Hashable {
         ipType == "residential"
     }
 
+    /// The discovery API's `ip_type` for display: "Residential", "Hosting", "Cellular", or "Unknown".
+    var ipTypeLabel: String {
+        ipType.isEmpty ? "Unknown" : ipType.prefix(1).uppercased() + ipType.dropFirst()
+    }
+
     /// 0 when unknown, otherwise 1 to 3, using the thresholds of the Android app.
     var qualityLevel: Int {
         if quality >= 2 { return 3 }
