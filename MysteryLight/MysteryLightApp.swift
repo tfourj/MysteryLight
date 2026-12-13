@@ -11,7 +11,7 @@ import SwiftUI
 struct MysteryLightApp: App {
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            SpikeView()
         }
     }
 }
