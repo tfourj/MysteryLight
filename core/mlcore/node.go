@@ -389,7 +389,13 @@ func (n *Node) Balance(address string) float64 {
 	return crypto.BigMystToFloat(n.balanceTracker.GetBalance(n.chainID, identity.FromAddress(address)))
 }
 
-// RefreshBalance fetches the balance from Hermes and returns it.
-func (n *Node) RefreshBalance(address string) float64 {
-	return crypto.BigMystToFloat(n.balanceTracker.ForceBalanceUpdateCached(n.chainID, identity.FromAddress(address)))
+// RefreshBalance fetches the balance from Hermes and returns it. It fails when no balance was
+// ever loaded for the identity, since the tracker then reports a failed fetch as zero.
+func (n *Node) RefreshBalance(address string) (float64, error) {
+	id := identity.FromAddress(address)
+	balance := n.balanceTracker.ForceBalanceUpdateCached(n.chainID, id)
+	if !n.balanceTracker.HasBalance(n.chainID, id) {
+		return 0, errors.New("balance unavailable")
+	}
+	return crypto.BigMystToFloat(balance), nil
 }
