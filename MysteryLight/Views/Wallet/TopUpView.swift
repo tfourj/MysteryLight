@@ -30,9 +30,11 @@ struct TopUpView: View {
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 8) {
-                picker
-                    .padding(.bottom, 8)
+            VStack(spacing: 20) {
+                VStack(spacing: 8) {
+                    SectionLabel("Method")
+                    picker
+                }
                 switch choice {
                 case .method(let method):
                     checkoutForm(method)
@@ -107,7 +109,6 @@ struct TopUpView: View {
             .buttonStyle(PrimaryButtonStyle(height: 48))
             .disabled(!canPay(method) || creating)
             .opacity(canPay(method) ? 1 : 0.4)
-            .padding(.top, 4)
         }
         if let error {
             Text(error)
@@ -118,6 +119,13 @@ struct TopUpView: View {
     }
 
     private func amounts(_ gateway: TopUpGateway) -> some View {
+        VStack(spacing: 8) {
+            SectionLabel("Amount")
+            amountGrid(gateway)
+        }
+    }
+
+    private func amountGrid(_ gateway: TopUpGateway) -> some View {
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 3), spacing: 6) {
             ForEach(gateway.suggested, id: \.self) { value in
                 Button {
@@ -140,6 +148,13 @@ struct TopUpView: View {
     }
 
     private func coins(_ gateway: TopUpGateway) -> some View {
+        VStack(spacing: 8) {
+            SectionLabel("Coin")
+            coinRow(gateway)
+        }
+    }
+
+    private func coinRow(_ gateway: TopUpGateway) -> some View {
         HStack(spacing: 6) {
             ForEach(Self.coins(gateway), id: \.self) { value in
                 Button {
@@ -154,7 +169,6 @@ struct TopUpView: View {
                 .buttonStyle(.plain)
             }
         }
-        .padding(.top, 4)
     }
 
     private func orderStatus(_ order: TopUpOrder) -> some View {
