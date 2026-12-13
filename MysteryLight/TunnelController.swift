@@ -32,7 +32,7 @@ final class TunnelController {
                 setStatus(manager.connection.status)
             }
         } catch {
-            errorMessage = error.localizedDescription
+            fail(error)
         }
     }
 
@@ -50,7 +50,7 @@ final class TunnelController {
             ]
             try manager.connection.startVPNTunnel(options: options)
         } catch {
-            errorMessage = error.localizedDescription
+            fail(error)
         }
     }
 
@@ -71,7 +71,7 @@ final class TunnelController {
         do {
             try await manager.saveToPreferences()
         } catch {
-            errorMessage = error.localizedDescription
+            fail(error)
         }
     }
 
@@ -123,7 +123,15 @@ final class TunnelController {
         }
     }
 
+    private func fail(_ error: Error) {
+        errorMessage = error.localizedDescription
+        AppLog.app.error("VPN: \(errorMessage)", category: "vpn")
+    }
+
     private func setStatus(_ newStatus: NEVPNStatus) {
+        if newStatus != status {
+            AppLog.app.info("VPN status: \(newStatus.label)", category: "vpn")
+        }
         status = newStatus
         onStatusChange?(newStatus)
 

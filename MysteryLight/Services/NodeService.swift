@@ -1,6 +1,5 @@
 import Foundation
 import MysteriumCore
-import os
 
 /// Identity details from the node.
 nonisolated struct IdentityInfo: Codable, Sendable, Equatable {
@@ -24,7 +23,7 @@ nonisolated final class NodeService: @unchecked Sendable {
     private let queue = DispatchQueue(label: "com.tfourj.MysteryLight.node", attributes: .concurrent)
     private let condition = NSCondition()
     private var startedNode: MlcoreNode?
-    private let logger = Logger(subsystem: "com.tfourj.MysteryLight", category: "node")
+    private let log = AppLog.app
 
     private var node: MlcoreNode? {
         get { condition.withLock { startedNode } }
@@ -50,6 +49,7 @@ nonisolated final class NodeService: @unchecked Sendable {
             try fm.createDirectory(at: Self.dataDirectory, withIntermediateDirectories: true)
             try fm.createDirectory(at: AppGroup.keystoreDirectory, withIntermediateDirectories: true)
 
+            NodeLogForwarder.install(log)
             let options = MlcoreNewOptions()
             options?.keystoreDir = AppGroup.keystoreDirectory.path
 
@@ -146,22 +146,22 @@ nonisolated final class NodeService: @unchecked Sendable {
         _ work: @escaping @Sendable () throws -> T
     ) async throws -> T {
         let started = Date()
-        let logger = logger
+        let log = log
         return try await withCheckedThrowingContinuation { continuation in
             let once = ResumeOnce(continuation)
             queue.async {
                 let result = Result { try work() }
-                let elapsed = Date().timeIntervalSince(started)
+                let elapsed = String(format: "%.1f", Date().timeIntervalSince(started))
                 if case .failure(let error) = result {
-                    logger.error("\(name, privacy: .public) failed after \(elapsed, format: .fixed(precision: 1))s: \(error.localizedDescription, privacy: .public)")
+                    log.error("\(name) failed after \(elapsed)s: \(error.localizedDescription)", category: "calls")
                 } else {
-                    logger.info("\(name, privacy: .public) took \(elapsed, format: .fixed(precision: 1))s")
+                    log.debug("\(name) took \(elapsed)s", category: "calls")
                 }
                 once.resume(with: result)
             }
             queue.asyncAfter(deadline: .now() + timeout) {
                 if once.resume(with: .failure(NodeError.message("The node did not respond in time."))) {
-                    logger.error("\(name, privacy: .public) timed out after \(timeout, format: .fixed(precision: 0))s")
+                    log.error("\(name) timed out after \(Int(timeout))s", category: "calls")
                 }
             }
         }

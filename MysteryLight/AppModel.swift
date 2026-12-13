@@ -1,7 +1,6 @@
 import Foundation
 import NetworkExtension
 import Observation
-import os
 
 /// App state shared by all screens.
 @Observable
@@ -51,7 +50,7 @@ final class AppModel {
     let tunnel = TunnelController()
     private let node = NodeService()
     private var bootstrapTask: Task<Void, Never>?
-    private let logger = Logger(subsystem: "com.tfourj.MysteryLight", category: "app")
+    private let log = AppLog.app
 
     private enum Files {
         static let identity = "identity.json"
@@ -105,7 +104,7 @@ final class AppModel {
         do {
             try await node.start()
         } catch {
-            logger.error("Node start failed: \(error.localizedDescription, privacy: .public)")
+            log.error("Node start failed: \(error.localizedDescription)")
             bootstrapTask = nil
             if address == nil {
                 phase = .failed(error.localizedDescription)
@@ -125,7 +124,7 @@ final class AppModel {
             phase = .onboarding
             return
         } catch {
-            logger.error("Identity lookup failed: \(error.localizedDescription, privacy: .public)")
+            log.error("Identity lookup failed: \(error.localizedDescription)")
         }
         await refreshAll()
     }
@@ -281,6 +280,8 @@ final class AppModel {
             return
         }
         remember(target)
+        let type = preferences.nodeType.label.lowercased()
+        log.info("Connect to \(CountryName.name(for: target.country)), \(candidates.count) candidates, \(type) nodes")
         await tunnel.connect(to: target, providers: candidates, preferences: preferences)
         if !tunnel.errorMessage.isEmpty {
             connectError = tunnel.errorMessage
@@ -319,6 +320,7 @@ final class AppModel {
         }
         if status == .disconnected, tunnel.snapshot.phase == "Failed" {
             connectError = Self.readable(tunnel.snapshot.lastError)
+            log.error("Connection failed: \(tunnel.snapshot.lastError)")
         }
         Task {
             // Give routes a moment to settle before asking for the public IP.
