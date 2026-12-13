@@ -301,6 +301,10 @@ final class AppModel {
         remember(target)
         let type = preferences.nodeType.label.lowercased()
         log.info("Connect to \(CountryName.name(for: target.country)), \(candidates.count) candidates, \(type) nodes")
+        // The system ignores a start while a tunnel is up, so switching stops the old one first.
+        if tunnel.status != .disconnected, tunnel.status != .invalid {
+            await tunnel.disconnectAndWait()
+        }
         await tunnel.connect(to: target, providers: candidates, preferences: preferences)
         if !tunnel.errorMessage.isEmpty {
             connectError = tunnel.errorMessage

@@ -64,6 +64,16 @@ final class TunnelController {
         manager.connection.stopVPNTunnel()
     }
 
+    /// Stops the tunnel and waits until it is down, so another connection can start.
+    /// Connecting again turns on demand back on if it is enabled.
+    func disconnectAndWait() async {
+        guard status != .disconnected, status != .invalid else { return }
+        await disconnect()
+        for _ in 0..<50 where status != .disconnected && status != .invalid {
+            try? await Task.sleep(for: .milliseconds(200))
+        }
+    }
+
     /// Applies settings to an existing configuration. A new one gets them on first connect.
     func apply(_ preferences: Preferences) async {
         guard let manager else { return }
