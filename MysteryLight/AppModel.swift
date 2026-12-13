@@ -183,6 +183,21 @@ final class AppModel {
         self.identity = try await node.identity(identity.address)
     }
 
+    func topUpGateways() async throws -> [TopUpGateway] {
+        try await node.topUpGateways()
+    }
+
+    /// Creates a top-up order. Taxes follow the country of the original IP, not the VPN's.
+    func createTopUp(method: TopUpMethod, amountUSD: Double) async throws -> TopUpOrder {
+        guard let identity else { throw NodeError.message("No identity") }
+        return try await node.createTopUp(identity.address, method: method, amountUSD: amountUSD, country: originalLocation?.country ?? "")
+    }
+
+    func topUp(id: String) async throws -> TopUpOrder {
+        guard let identity else { throw NodeError.message("No identity") }
+        return try await node.topUp(identity.address, id: id)
+    }
+
     /// Removes identities, node data and history. The app starts over at onboarding.
     func resetAll() async {
         await tunnel.disconnect()

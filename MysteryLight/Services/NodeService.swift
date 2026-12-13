@@ -129,6 +129,25 @@ nonisolated final class NodeService: @unchecked Sendable {
         try await run("register") { try self.started().registerIdentity(address) }
     }
 
+    func topUpGateways() async throws -> [TopUpGateway] {
+        let data = try await run("topUpGateways") { try self.started().topUpGateways() }
+        return try JSONDecoder().decode([TopUpGateway].self, from: data)
+    }
+
+    /// Creates an order for `amountUSD` paid in USD. An empty `country` uses the node's original location.
+    func createTopUp(_ address: String, method: TopUpMethod, amountUSD: Double, country: String) async throws -> TopUpOrder {
+        let amount = String(format: "%.2f", locale: Locale(identifier: "en_US_POSIX"), amountUSD)
+        let data = try await run("createTopUp") {
+            try self.started().createTopUp(address, gateway: method.rawValue, amountUSD: amount, payCurrency: "USD", country: country)
+        }
+        return try JSONDecoder().decode(TopUpOrder.self, from: data)
+    }
+
+    func topUp(_ address: String, id: String) async throws -> TopUpOrder {
+        let data = try await run("topUp") { try self.started().topUp(address, id_: id) }
+        return try JSONDecoder().decode(TopUpOrder.self, from: data)
+    }
+
     /// Waits for `start`, so screens opened during startup load once the node is up.
     private func started() throws -> MlcoreNode {
         condition.lock()
