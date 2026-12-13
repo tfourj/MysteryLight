@@ -34,6 +34,8 @@ final class AppModel {
     private(set) var savedProviders: Set<String>
     private(set) var sessions: [SessionRecord]
     var connectError: String?
+    /// Why this build cannot run the VPN, empty when it can.
+    private(set) var signingProblems: [SigningProblem] = []
 
     var preferences: Preferences {
         didSet {
@@ -99,6 +101,10 @@ final class AppModel {
     }
 
     private func runBootstrap() async {
+        signingProblems = await Task.detached(priority: .userInitiated) { SigningCheck.run() }.value
+        for problem in signingProblems {
+            log.error("Signing: \(problem.title)")
+        }
         await tunnel.load()
         Task { await refreshPublicLocation() }
         Task { await loadCachedProposals() }
