@@ -34,7 +34,7 @@ iOS client for the [Mysterium Network](https://mysterium.network) dVPN, running 
 
 - Unsigned .ipa: [GitHub Actions](https://github.com/tfourj/MysteryLight/actions)
 
-Sign it with a paid Apple developer account. Free accounts cannot sign the Network Extension entitlement the VPN needs, so the app installs but cannot connect. If a signing tool drops or changes an entitlement, Home shows what is missing.
+Requires iOS 18 or later. Sign it with a paid Apple developer account. Free accounts cannot sign the Network Extension entitlement the VPN needs, so the app installs but cannot connect. If a signing tool drops or changes an entitlement, Home shows what is missing.
 
 ## Building
 
