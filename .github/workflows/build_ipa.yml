@@ -12,6 +12,7 @@ on:
       - "MysteryLightTunnel/**"
       - "scripts/**"
       - "Shared/**"
+      - "Version.xcconfig"
   push:
     branches: [main]
     tags: ["*"]
@@ -24,6 +25,7 @@ on:
       - "MysteryLightTunnel/**"
       - "scripts/**"
       - "Shared/**"
+      - "Version.xcconfig"
   workflow_dispatch:
 
 jobs:

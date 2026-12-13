@@ -1,0 +1,2 @@
+// The app version. Builds show the commit next to it unless a v* tag points at the commit.
+APP_VERSION = 1.0.0
