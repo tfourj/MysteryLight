@@ -4,7 +4,7 @@ import NetworkExtension
 
 final class PacketTunnelProvider: NEPacketTunnelProvider {
     private let log = AppLog.tunnel
-    private var snapshotWrites = 0
+    private var memorySamples = 0
     private let stateQueue = DispatchQueue(label: "com.tfourj.MysteryLight.Tunnel.state")
     private let workQueue = DispatchQueue(label: "com.tfourj.MysteryLight.Tunnel.work")
     /// Samples memory and writes the snapshot file. Separate from the work queue, which a
@@ -100,7 +100,6 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         case .snapshot:
             break
         }
-        sampleMemory()
         let data = stateQueue.sync { try? JSONEncoder().encode(snapshot) }
         completionHandler?(data)
     }
@@ -178,16 +177,16 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
 
     // MARK: State
 
-    /// A phase change is written to the file right away, so the app sees it even when its
-    /// messages to the extension go unanswered.
+    /// Phase and statistics changes are written to the file right away, so the app sees them
+    /// as quickly when its messages to the extension go unanswered.
     private func update(_ change: (inout TunnelSnapshot) -> Void) {
-        let phaseChanged = stateQueue.sync {
-            let phase = snapshot.phase
+        let changed = stateQueue.sync {
+            let old = snapshot
             change(&snapshot)
             snapshot.updatedAt = Date()
-            return snapshot.phase != phase
+            return snapshot.phase != old.phase || snapshot.seconds != old.seconds
         }
-        if phaseChanged {
+        if changed {
             snapshotQueue.async { [weak self] in self?.writeSnapshot() }
         }
     }
@@ -198,6 +197,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         timer.setEventHandler { [weak self] in
             self?.sampleMemory()
             self?.writeSnapshot()
+            self?.logMemory()
         }
         timer.resume()
         memoryTimer = timer
@@ -210,10 +210,12 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
     private func writeSnapshot() {
         let data = stateQueue.sync { try? JSONEncoder().encode(snapshot) }
         try? data?.write(to: AppGroup.tunnelSnapshot, options: .atomic)
+    }
 
-        // Every 15th snapshot, about every 30 s, so memory shows in the log without flooding it.
-        snapshotWrites += 1
-        guard snapshotWrites % 15 == 1 else { return }
+    /// Every 15th sample, about every 30 s, so memory shows in the log without flooding it.
+    private func logMemory() {
+        memorySamples += 1
+        guard memorySamples % 15 == 1 else { return }
         let memory = stateQueue.sync { snapshot.memory }
         let footprint = memory.footprint >> 20, peak = memory.peakFootprint >> 20
         log.debug("Memory: footprint \(footprint) MB, peak \(peak) MB, go heap \(memory.goHeapInuse >> 20) MB", category: "memory")
