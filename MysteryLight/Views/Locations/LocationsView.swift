@@ -21,7 +21,7 @@ struct LocationsView: View {
                 .padding(.bottom, 24)
             }
             .refreshable { await model.loadProposals() }
-            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Country, city or node ID")
+            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Country, city, ISP or node ID")
         }
         .task {
             if model.proposals.isEmpty { await model.loadProposals() }
@@ -150,31 +150,35 @@ struct LocationsView: View {
     private struct CountryGroup {
         var country: String
         var nodes: [Proposal]
-        /// Open by default: saved nodes, and nodes found by city or ID.
+        /// Open by default: saved nodes, and nodes found by place, ISP or ID.
         var expanded: Bool
+        /// How the search matched; nil without a search.
+        var rank: LocationSearch.Rank?
     }
 
-    /// A query matching a country shows the whole country; otherwise it matches cities and node IDs
-    /// and shows only those nodes.
+    /// A query matching a country shows the whole country; otherwise it matches cities, regions,
+    /// ISPs and node IDs and shows only those nodes.
     private var countryGroups: [CountryGroup] {
-        let needle = query.trimmingCharacters(in: .whitespaces).lowercased()
+        let needle = LocationSearch.normalize(query)
         let pool = model.matchingProposals.filter { !savedOnly || model.isSaved($0.providerId) }
 
         let groups = Dictionary(grouping: pool, by: \.country).compactMap { country, nodes -> CountryGroup? in
             let sorted = nodes.sorted { $0.quality > $1.quality }
-            if needle.isEmpty || CountryName.matches(country, query: needle) {
+            if needle.isEmpty {
                 return CountryGroup(country: country, nodes: sorted, expanded: savedOnly)
             }
-            let hits = sorted.filter {
-                $0.city.lowercased().contains(needle) || $0.providerId.lowercased().contains(needle)
+            if let rank = LocationSearch.rank(country: country, query: needle) {
+                return CountryGroup(country: country, nodes: sorted, expanded: savedOnly, rank: rank)
             }
-            return hits.isEmpty ? nil : CountryGroup(country: country, nodes: hits, expanded: true)
+            let hits = sorted.compactMap { node in LocationSearch.rank(node: node, query: needle).map { (node, $0) } }
+            guard let best = hits.map(\.1).min() else { return nil }
+            return CountryGroup(country: country, nodes: hits.map(\.0), expanded: true, rank: best)
         }
 
-        // Countries found by name come before countries that only have a matching city.
+        // Countries found by name come first, then places, then ISPs and node IDs.
         return groups.sorted { a, b in
-            if a.expanded != b.expanded, !needle.isEmpty, !savedOnly {
-                return !a.expanded
+            if let ra = a.rank, let rb = b.rank, ra != rb {
+                return ra < rb
             }
             return CountryName.name(for: a.country) < CountryName.name(for: b.country)
         }

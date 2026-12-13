@@ -56,17 +56,4 @@ nonisolated enum CountryName {
         guard !code.isEmpty else { return "Best available" }
         return Locale.current.localizedString(forRegionCode: code) ?? code
     }
-
-    /// Matches the code, or the start of any word of the local or English name.
-    static func matches(_ code: String, query: String) -> Bool {
-        guard !code.isEmpty else { return false }
-        if code.lowercased() == query { return true }
-        let names = [name(for: code), english.localizedString(forRegionCode: code) ?? ""]
-        return names.contains { name in
-            name.lowercased().split(separator: " ").contains { $0.hasPrefix(query) }
-                || name.lowercased().hasPrefix(query)
-        }
-    }
-
-    private static let english = Locale(identifier: "en")
 }
