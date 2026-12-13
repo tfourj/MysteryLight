@@ -19,7 +19,11 @@ struct HomeView: View {
             topBar
             Spacer(minLength: 24)
             if connected {
-                ConnectedStatus(snapshot: model.tunnel.snapshot, location: model.publicLocation)
+                ConnectedStatus(
+                    snapshot: model.tunnel.snapshot,
+                    original: model.originalLocation,
+                    location: model.publicLocation
+                )
             } else {
                 DisconnectedStatus(status: status, phase: model.tunnel.snapshot.phase, location: model.publicLocation)
             }

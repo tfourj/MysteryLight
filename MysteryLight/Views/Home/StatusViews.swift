@@ -57,6 +57,7 @@ struct DisconnectedStatus: View {
 /// Session timer, traffic and spend shown on Home while connected.
 struct ConnectedStatus: View {
     var snapshot: TunnelSnapshot
+    var original: PublicLocation?
     var location: PublicLocation?
 
     var body: some View {
@@ -75,7 +76,7 @@ struct ConnectedStatus: View {
                 .foregroundStyle(Color.textPrimary)
                 .contentTransition(.numericText())
 
-            IPLine(location: location)
+            IPChange(original: original, current: location)
 
             HStack(spacing: 0) {
                 stat("Download", Format.bytes(snapshot.bytesReceived))
@@ -109,6 +110,43 @@ struct ConnectedStatus: View {
                 .foregroundStyle(Color.textTertiary)
         }
         .frame(maxWidth: .infinity)
+    }
+}
+
+/// The IP and country before connecting, and the node's after.
+struct IPChange: View {
+    var original: PublicLocation?
+    var current: PublicLocation?
+
+    var body: some View {
+        Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 6) {
+            if let original {
+                GridRow {
+                    Text("Original")
+                        .foregroundStyle(Color.textTertiary)
+                    address(original)
+                        .foregroundStyle(Color.textTertiary)
+                }
+            }
+            GridRow {
+                Text("New")
+                    .foregroundStyle(Color.textTertiary)
+                if let current {
+                    address(current)
+                        .foregroundStyle(Color.textPrimary)
+                } else {
+                    Text("–")
+                        .foregroundStyle(Color.textTertiary)
+                }
+            }
+        }
+        .font(.subheadline)
+        .animation(.default, value: current)
+    }
+
+    private func address(_ location: PublicLocation) -> some View {
+        Text(location.country.isEmpty ? location.ip : "\(location.ip) · \(location.country)")
+            .font(.subheadline.monospaced())
     }
 }
 
