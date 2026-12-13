@@ -4,7 +4,7 @@
 
 # MysteryLight
 
-iOS client for the [Mysterium Network](https://mysterium.network) dVPN, running the Mysterium node on device over WireGuard.
+Unofficial third-party iOS client for the [Mysterium Network](https://mysterium.network) dVPN, running the Mysterium node on device over WireGuard.
 
 </div>
 
@@ -28,7 +28,9 @@ iOS client for the [Mysterium Network](https://mysterium.network) dVPN, running 
 - Console with app and tunnel logs that can be exported
 
 > [!NOTE]
-> MysteryLight is a personal project and is not published on the App Store. It was built with heavy AI assistance and is tested on my own devices, so expect bugs.
+> MysteryLight is an unofficial client and is not affiliated with, endorsed by or supported by Mysterium Network or its team.
+>
+> It is a personal project and is not published on the App Store. It was built with heavy AI assistance and is tested on my own devices, so expect bugs.
 
 ## Download
 
