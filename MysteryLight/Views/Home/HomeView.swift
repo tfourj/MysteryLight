@@ -220,6 +220,6 @@ enum TargetLabel {
             return Format.shortAddress(id)
         }
         let count = model.proposals(in: target.country).count
-        return count == 0 ? "No nodes loaded" : NodeCount.text(count)
+        return count == 0 ? "No nodes loaded" : NodeCount.text(count, type: model.preferences.nodeType)
     }
 }

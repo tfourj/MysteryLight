@@ -4,15 +4,10 @@ struct LocationsView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
 
-    private enum Filter: String, CaseIterable {
-        case all = "All"
-        case saved = "Saved"
-        case residential = "Residential"
-    }
-
     @State private var query = ""
-    @State private var filter = Filter.all
-    @State private var expanded: Set<String> = []
+    @State private var savedOnly = false
+    /// Countries the user opened or closed, flipped from their default.
+    @State private var toggled: Set<String> = []
 
     var body: some View {
         SheetScaffold(title: "Locations") {
@@ -26,7 +21,7 @@ struct LocationsView: View {
                 .padding(.bottom, 24)
             }
             .refreshable { await model.loadProposals() }
-            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Country, city or node")
+            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Country, city or node ID")
         }
         .task {
             if model.proposals.isEmpty { await model.loadProposals() }
@@ -37,19 +32,37 @@ struct LocationsView: View {
 
     private var chips: some View {
         HStack(spacing: 8) {
-            ForEach(Filter.allCases, id: \.self) { item in
-                Button {
-                    filter = item
-                } label: {
-                    Text(item.rawValue)
-                        .font(.subheadline.weight(.medium))
-                        .foregroundStyle(filter == item ? Color.ground : Color.textPrimary)
-                        .padding(.horizontal, 14)
-                        .frame(height: 34)
-                        .background(filter == item ? Color.textPrimary : Color.control, in: .capsule)
+            ForEach(NodeType.allCases, id: \.self) { type in
+                chip(type.label, selected: model.preferences.nodeType == type) {
+                    model.preferences.nodeType = type
                 }
             }
-            Spacer()
+            Spacer(minLength: 0)
+            chip("Saved", systemImage: savedOnly ? "star.fill" : "star", selected: savedOnly) {
+                savedOnly.toggle()
+            }
+        }
+    }
+
+    private func chip(
+        _ title: String,
+        systemImage: String? = nil,
+        selected: Bool,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            HStack(spacing: 5) {
+                if let systemImage {
+                    Image(systemName: systemImage)
+                        .font(.caption)
+                }
+                Text(title)
+            }
+            .font(.subheadline.weight(.medium))
+            .foregroundStyle(selected ? Color.ground : Color.textPrimary)
+            .padding(.horizontal, 13)
+            .frame(height: 34)
+            .background(selected ? Color.textPrimary : Color.control, in: .capsule)
         }
     }
 
@@ -58,7 +71,7 @@ struct LocationsView: View {
         if model.proposals.isEmpty {
             placeholder
         } else {
-            if query.isEmpty, filter == .all {
+            if query.isEmpty, !savedOnly {
                 bestAvailableRow
             }
             let groups = countryGroups
@@ -71,7 +84,7 @@ struct LocationsView: View {
                 CountryRow(
                     country: group.country,
                     nodes: group.nodes,
-                    expanded: expanded.contains(group.country) || !query.isEmpty || filter == .saved,
+                    expanded: group.expanded != toggled.contains(group.country),
                     selectedTarget: model.target,
                     onSelectCountry: { choose(ConnectTarget(country: group.country)) },
                     onToggle: { toggle(group.country) },
@@ -115,7 +128,7 @@ struct LocationsView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Best available")
                         .foregroundStyle(Color.textPrimary)
-                    Text(NodeCount.text(model.matchingProposals.count))
+                    Text(NodeCount.text(model.matchingProposals.count, type: model.preferences.nodeType))
                         .font(.footnote)
                         .foregroundStyle(Color.textTertiary)
                 }
@@ -137,34 +150,42 @@ struct LocationsView: View {
     private struct CountryGroup {
         var country: String
         var nodes: [Proposal]
+        /// Open by default: saved nodes, and nodes found by city or ID.
+        var expanded: Bool
     }
 
+    /// A query matching a country shows the whole country; otherwise it matches cities and node IDs
+    /// and shows only those nodes.
     private var countryGroups: [CountryGroup] {
         let needle = query.trimmingCharacters(in: .whitespaces).lowercased()
-        let nodes = model.matchingProposals.filter { node in
-            switch filter {
-            case .all: break
-            case .saved: if !model.isSaved(node.providerId) { return false }
-            case .residential: if !node.isResidential { return false }
+        let pool = model.matchingProposals.filter { !savedOnly || model.isSaved($0.providerId) }
+
+        let groups = Dictionary(grouping: pool, by: \.country).compactMap { country, nodes -> CountryGroup? in
+            let sorted = nodes.sorted { $0.quality > $1.quality }
+            if needle.isEmpty || CountryName.matches(country, query: needle) {
+                return CountryGroup(country: country, nodes: sorted, expanded: savedOnly)
             }
-            guard !needle.isEmpty else { return true }
-            return CountryName.name(for: node.country).lowercased().contains(needle)
-                || node.country.lowercased() == needle
-                || node.city.lowercased().contains(needle)
-                || node.providerId.lowercased().contains(needle)
+            let hits = sorted.filter {
+                $0.city.lowercased().contains(needle) || $0.providerId.lowercased().contains(needle)
+            }
+            return hits.isEmpty ? nil : CountryGroup(country: country, nodes: hits, expanded: true)
         }
 
-        return Dictionary(grouping: nodes, by: \.country)
-            .map { CountryGroup(country: $0.key, nodes: $0.value.sorted { $0.quality > $1.quality }) }
-            .sorted { CountryName.name(for: $0.country) < CountryName.name(for: $1.country) }
+        // Countries found by name come before countries that only have a matching city.
+        return groups.sorted { a, b in
+            if a.expanded != b.expanded, !needle.isEmpty, !savedOnly {
+                return !a.expanded
+            }
+            return CountryName.name(for: a.country) < CountryName.name(for: b.country)
+        }
     }
 
     private func toggle(_ country: String) {
         withAnimation(.snappy) {
-            if expanded.contains(country) {
-                expanded.remove(country)
+            if toggled.contains(country) {
+                toggled.remove(country)
             } else {
-                expanded.insert(country)
+                toggled.insert(country)
             }
         }
     }
