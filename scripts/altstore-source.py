@@ -135,7 +135,7 @@ def main():
                 "category": "utilities",
                 "screenshots": [
                     {"imageURL": f"{RAW}/.github/assets/screenshots/{name}.png", "width": 552, "height": 1200}
-                    for name in ("onboarding", "home", "settings")
+                    for name in ("onboarding", "home", "account", "settings")
                 ],
                 "versions": versions,
                 "appPermissions": {
