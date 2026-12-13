@@ -21,6 +21,11 @@ struct LocationsView: View {
                 .padding(.bottom, 24)
             }
             .refreshable { await model.loadProposals() }
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    sortMenu
+                }
+            }
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Country, city, ISP or node ID")
         }
         .task {
@@ -29,6 +34,45 @@ struct LocationsView: View {
     }
 
     // MARK: Parts
+
+    /// Sort order, and the price limit from Settings, which also applies when connecting.
+    private var sortMenu: some View {
+        @Bindable var model = model
+        let limited = model.preferences.maxPricePerGiB != nil
+
+        return Menu {
+            Section("Sort by") {
+                Picker("Sort by", selection: $model.preferences.locationSort) {
+                    ForEach(LocationSort.allCases, id: \.self) { Text($0.label) }
+                }
+                .pickerStyle(.inline)
+            }
+            Section("Max price") {
+                Picker("Max price", selection: $model.preferences.maxPricePerGiB) {
+                    Text("Any price").tag(Double?.none)
+                    ForEach(priceSteps, id: \.self) { step in
+                        Text("Up to \(Price.perGiB(step))").tag(Double?.some(step))
+                    }
+                }
+                .pickerStyle(.inline)
+            }
+        } label: {
+            Image(systemName: limited ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
+        }
+        .accessibilityLabel("Sort and filter")
+    }
+
+    /// Price limits to pick from: the prices nodes ask, rounded up to 0.1, plus a limit set in Settings.
+    private var priceSteps: [Double] {
+        var steps = Set(model.proposals.map { ($0.pricePerGiB * 10).rounded(.up) / 10 })
+        if let current = model.preferences.maxPricePerGiB {
+            steps.insert(current)
+        }
+        let sorted = steps.sorted()
+        guard sorted.count > 6 else { return sorted }
+        // Too many to list: keep six spread across the range.
+        return (0..<6).map { sorted[$0 * (sorted.count - 1) / 5] }
+    }
 
     private var chips: some View {
         HStack(spacing: 8) {
@@ -163,7 +207,7 @@ struct LocationsView: View {
         let pool = model.matchingProposals.filter { !savedOnly || model.isSaved($0.providerId) }
 
         let groups = Dictionary(grouping: pool, by: \.country).compactMap { country, nodes -> CountryGroup? in
-            let sorted = nodes.sorted { $0.quality > $1.quality }
+            let sorted = nodes.sorted(by: nodeOrder)
             if needle.isEmpty {
                 return CountryGroup(country: country, nodes: sorted, expanded: savedOnly)
             }
@@ -180,8 +224,34 @@ struct LocationsView: View {
             if let ra = a.rank, let rb = b.rank, ra != rb {
                 return ra < rb
             }
-            return CountryName.name(for: a.country) < CountryName.name(for: b.country)
+            return countryOrder(a, b)
         }
+    }
+
+    private func countryOrder(_ a: CountryGroup, _ b: CountryGroup) -> Bool {
+        let byName = CountryName.name(for: a.country) < CountryName.name(for: b.country)
+        switch model.preferences.locationSort {
+        case .name:
+            return byName
+        case .price:
+            let pa = a.nodes.map(\.pricePerGiB).min() ?? 0
+            let pb = b.nodes.map(\.pricePerGiB).min() ?? 0
+            return pa != pb ? pa < pb : byName
+        case .quality:
+            let qa = a.nodes.map(\.quality).max() ?? 0
+            let qb = b.nodes.map(\.quality).max() ?? 0
+            return qa != qb ? qa > qb : byName
+        case .nodes:
+            return a.nodes.count != b.nodes.count ? a.nodes.count > b.nodes.count : byName
+        }
+    }
+
+    /// Cheapest first when sorting by price, otherwise best quality first.
+    private func nodeOrder(_ a: Proposal, _ b: Proposal) -> Bool {
+        if model.preferences.locationSort == .price, a.pricePerGiB != b.pricePerGiB {
+            return a.pricePerGiB < b.pricePerGiB
+        }
+        return a.quality > b.quality
     }
 
     private func toggle(_ country: String) {
