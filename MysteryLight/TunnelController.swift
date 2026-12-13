@@ -24,6 +24,10 @@ final class TunnelController {
     private var wasConnected = false
     /// Whether a status request went unanswered this session, so it is logged once.
     private var loggedTimeout = false
+    /// Set once the extension left a status request unanswered. Polls then read its file,
+    /// which is quicker, and ask it again only every tenth poll.
+    private var readsFile = false
+    private var polls = 0
     /// When the app last started a connection. Snapshot files from before it belong to an
     /// earlier session, and their errors and totals would be shown as this one's.
     private var connectStartedAt = Date.distantPast
@@ -61,6 +65,7 @@ final class TunnelController {
             connectStartedAt = Date()
             snapshot = TunnelSnapshot()
             loggedTimeout = false
+            readsFile = false
             stopRequested = false
             startOptions = options
             restarted = false
@@ -243,7 +248,9 @@ final class TunnelController {
         pollTask = Task { [weak self] in
             while !Task.isCancelled {
                 await self?.send(.snapshot)
-                try? await Task.sleep(for: .seconds(1))
+                // The file is read more often: the extension writes it about once a second.
+                let readsFile = self?.readsFile ?? false
+                try? await Task.sleep(for: readsFile ? .milliseconds(500) : .seconds(1))
             }
         }
     }
@@ -255,17 +262,28 @@ final class TunnelController {
             readSnapshotFile()
             return
         }
+        if command == .snapshot, readsFile {
+            polls += 1
+            if polls % 10 != 0 {
+                readSnapshotFile()
+                return
+            }
+        }
 
         let reply = await Self.message(command, to: session)
         if case .data(let data) = reply, let decoded = try? JSONDecoder().decode(TunnelSnapshot.self, from: data) {
             snapshot = decoded
+            readsFile = false
             return
         }
         // The extension can miss messages, for example ones sent while it is still starting.
-        // Its file is at most two seconds old.
-        if case .timedOut = reply, !loggedTimeout {
-            loggedTimeout = true
-            AppLog.app.warning("Tunnel did not answer a status request, reading its file", category: "vpn")
+        // It writes its file on every change and at least every two seconds.
+        if case .timedOut = reply {
+            readsFile = true
+            if !loggedTimeout {
+                loggedTimeout = true
+                AppLog.app.warning("Tunnel did not answer a status request, reading its file", category: "vpn")
+            }
         }
         readSnapshotFile()
     }
