@@ -22,18 +22,25 @@ nonisolated final class NodeService: @unchecked Sendable {
     private let queue = DispatchQueue(label: "com.tfourj.MysteryLight.node")
     private var node: MlcoreNode?
 
+    /// Node data stays out of the App Group: iOS kills a suspended app that holds a file lock
+    /// in a shared container, and the node's database keeps one open.
+    static var dataDirectory: URL {
+        URL.applicationSupportDirectory.appending(path: "node", directoryHint: .isDirectory)
+    }
+
     func start() async throws {
         try await run { [self] in
             guard node == nil else { return }
             let fm = FileManager.default
-            try fm.createDirectory(at: AppGroup.appNodeDirectory, withIntermediateDirectories: true)
+            try? fm.removeItem(at: AppGroup.legacyAppNodeDirectory)
+            try fm.createDirectory(at: Self.dataDirectory, withIntermediateDirectories: true)
             try fm.createDirectory(at: AppGroup.keystoreDirectory, withIntermediateDirectories: true)
 
             let options = MlcoreNewOptions()
             options?.keystoreDir = AppGroup.keystoreDirectory.path
 
             var error: NSError?
-            guard let node = MlcoreNewNode(AppGroup.appNodeDirectory.path, options, nil, &error) else {
+            guard let node = MlcoreNewNode(Self.dataDirectory.path, options, nil, &error) else {
                 throw error ?? NodeError.message("Could not start the node")
             }
             self.node = node

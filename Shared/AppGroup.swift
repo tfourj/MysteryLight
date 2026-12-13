@@ -17,8 +17,9 @@ nonisolated enum AppGroup {
         container.appending(path: "keystore", directoryHint: .isDirectory)
     }
 
-    /// Data dir of the node that runs in the app.
-    static var appNodeDirectory: URL {
+    /// Old data dir of the app node. Its database lock got the suspended app killed, so the app
+    /// node now keeps its data in the app's own container and this is only cleaned up.
+    static var legacyAppNodeDirectory: URL {
         container.appending(path: "node-app", directoryHint: .isDirectory)
     }
 

@@ -129,7 +129,7 @@ final class AppModel {
     func resetAll() async {
         await tunnel.disconnect()
         let fm = FileManager.default
-        for url in [AppGroup.keystoreDirectory, AppGroup.appNodeDirectory, AppGroup.tunnelNodeDirectory] {
+        for url in [AppGroup.keystoreDirectory, AppGroup.tunnelNodeDirectory] {
             try? fm.removeItem(at: url)
         }
         try? fm.removeItem(at: URL.applicationSupportDirectory)
