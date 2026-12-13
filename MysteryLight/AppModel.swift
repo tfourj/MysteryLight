@@ -41,6 +41,10 @@ final class AppModel {
             LocalStore.save(preferences, to: Files.preferences)
             SharedSettings.dnsOption = preferences.dns.rawValue
             SharedSettings.nodeType = preferences.nodeType.rawValue
+            SharedSettings.hotspotProxy = preferences.hotspotProxy
+            if preferences.hotspotProxy != oldValue.hotspotProxy {
+                Task { await tunnel.updateProxy() }
+            }
             if preferences.affectsConfiguration(comparedTo: oldValue) {
                 Task { await tunnel.apply(preferences) }
             }

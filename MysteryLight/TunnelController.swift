@@ -89,6 +89,11 @@ final class TunnelController {
         await send(.freeMemory)
     }
 
+    /// Has a running tunnel start or stop the hotspot proxy after the setting changed.
+    func updateProxy() async {
+        await send(.updateProxy)
+    }
+
     private func preparedManager(_ preferences: Preferences) async throws -> NETunnelProviderManager {
         let manager = manager ?? NETunnelProviderManager()
         configure(manager, preferences)

@@ -9,6 +9,12 @@ nonisolated enum TunnelStartOption {
     static let ipType = "ipType"
 }
 
+/// Where hotspot devices reach the proxy. iOS always gives the phone this hotspot address.
+nonisolated enum HotspotProxyEndpoint {
+    static let host = "172.20.10.1"
+    static let port: UInt16 = 1080
+}
+
 /// Messages the app sends with `sendProviderMessage`.
 nonisolated enum TunnelCommand: String, Codable, Sendable {
     case snapshot

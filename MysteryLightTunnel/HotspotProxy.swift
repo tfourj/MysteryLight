@@ -5,7 +5,7 @@ import Network
 /// hotspot traffic through a VPN, so those devices set the phone as their proxy, and the proxy
 /// opens its connections through the tunnel. TCP only.
 final class HotspotProxy {
-    static let port: UInt16 = 1080
+    static let port = HotspotProxyEndpoint.port
     private static let maxSessions = 64
 
     private let tunnelInterface: NWInterface

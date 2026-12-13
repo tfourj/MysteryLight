@@ -1,6 +1,7 @@
 import Foundation
 
-/// App settings. DNS and node type also go to `SharedSettings` because the tunnel reads them.
+/// App settings. DNS, node type and the hotspot proxy also go to `SharedSettings` because the
+/// tunnel reads them.
 nonisolated struct Preferences: Codable, Equatable, Sendable {
     var maxPricePerGiB: Double?
     var maxPricePerHour: Double?
@@ -10,6 +11,7 @@ nonisolated struct Preferences: Codable, Equatable, Sendable {
     var dns = DNSOption.auto
     var nodeType = NodeType.any
     var hideIPs = false
+    var hotspotProxy = false
 
     init() {}
 
@@ -25,6 +27,7 @@ nonisolated struct Preferences: Codable, Equatable, Sendable {
         dns = (try? c.decodeIfPresent(DNSOption.self, forKey: .dns)) ?? defaults.dns
         nodeType = (try? c.decodeIfPresent(NodeType.self, forKey: .nodeType)) ?? defaults.nodeType
         hideIPs = try c.decodeIfPresent(Bool.self, forKey: .hideIPs) ?? defaults.hideIPs
+        hotspotProxy = try c.decodeIfPresent(Bool.self, forKey: .hotspotProxy) ?? defaults.hotspotProxy
     }
 
     /// Whether the change has to be saved to the VPN configuration.
