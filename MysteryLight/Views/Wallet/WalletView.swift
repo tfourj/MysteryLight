@@ -104,13 +104,35 @@ struct WalletView: View {
             VStack(spacing: 8) {
                 SectionLabel("Recent sessions")
                 RowGroup {
-                    ForEach(model.identitySessions.prefix(20)) { session in
+                    ForEach(model.identitySessions.prefix(Self.recentCount)) { session in
                         SessionRow(session: session)
+                    }
+                    if model.identitySessions.count > Self.recentCount {
+                        NavigationLink {
+                            HistoryView()
+                        } label: {
+                            HStack {
+                                Text("Show all")
+                                    .foregroundStyle(Color.textPrimary)
+                                Spacer()
+                                Text("\(model.identitySessions.count)")
+                                    .foregroundStyle(Color.textSecondary)
+                                Image(systemName: "chevron.right")
+                                    .font(.footnote.weight(.semibold))
+                                    .foregroundStyle(Color.textTertiary)
+                            }
+                            .padding(.horizontal, 14)
+                            .frame(minHeight: 46)
+                            .contentShape(.rect)
+                        }
                     }
                 }
             }
         }
     }
+
+    /// Entries shown here. The rest are on the history screen.
+    private static let recentCount = 5
 
     private func register() async {
         registering = true
@@ -124,7 +146,7 @@ struct WalletView: View {
     }
 }
 
-private struct SessionRow: View {
+struct SessionRow: View {
     var session: SessionRecord
 
     var body: some View {
