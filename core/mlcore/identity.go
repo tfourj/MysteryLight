@@ -15,8 +15,13 @@ type Identity struct {
 }
 
 // ImportIdentity imports a keystore JSON encrypted with passphrase and stores it encrypted
-// with newPassphrase. Importing an identity that is already present is not an error.
+// with newPassphrase. An identity that is already present is returned without decrypting
+// the keystore again, so the passphrase is only needed the first time.
 func (n *Node) ImportIdentity(keystoreJSON []byte, passphrase, newPassphrase string) (string, error) {
+	if address, err := keystoreAddress(keystoreJSON); err == nil && n.identityManager.HasIdentity(address) {
+		return address, nil
+	}
+
 	id, err := n.identityMover.Import(keystoreJSON, passphrase, newPassphrase)
 	if err == nil {
 		return id.Address, nil

@@ -53,6 +53,7 @@ type Node struct {
 	stateKeeper       *state.Keeper
 	connectionManager connection.MultiManager
 	identitySelector  selector.Handler
+	identityManager   identity.Manager
 	identityMover     *identity.Mover
 	identityRegistry  registry.IdentityRegistry
 	channels          *paymentClient.MultiChainAddressProvider
@@ -176,6 +177,7 @@ func NewNode(dataDir string, opts *Options, tunnel TunnelSetup) (*Node, error) {
 		stateKeeper:       di.StateKeeper,
 		connectionManager: di.MultiConnectionManager,
 		identitySelector:  di.IdentitySelector,
+		identityManager:   di.IdentityManager,
 		identityMover:     di.IdentityMover,
 		identityRegistry:  di.IdentityRegistry,
 		channels:          di.AddressProvider,
