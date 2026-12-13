@@ -1,0 +1,18 @@
+diff --git a/session/pingpong/consumer_balance_tracker.go b/session/pingpong/consumer_balance_tracker.go
+index 18d763e..b3e38ce 100644
+--- a/session/pingpong/consumer_balance_tracker.go
++++ b/session/pingpong/consumer_balance_tracker.go
+@@ -226,6 +226,13 @@ func (cbt *ConsumerBalanceTracker) NeedsForceSync(chainID int64, id identity.Ide
+ 	return false
+ }
+ 
++// HasBalance reports whether a balance for the given identity was ever loaded, so a zero
++// from GetBalance can be told apart from one that was never fetched.
++func (cbt *ConsumerBalanceTracker) HasBalance(chainID int64, id identity.Identity) bool {
++	_, ok := cbt.getBalance(chainID, id)
++	return ok
++}
++
+ // GetBalance gets the current balance for given identity
+ func (cbt *ConsumerBalanceTracker) GetBalance(chainID int64, id identity.Identity) *big.Int {
+ 	if v, ok := cbt.getBalance(chainID, id); ok {
