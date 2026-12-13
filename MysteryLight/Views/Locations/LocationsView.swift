@@ -190,8 +190,10 @@ struct LocationsView: View {
         }
     }
 
+    /// Connects right away, switching over if a connection is already up.
     private func choose(_ target: ConnectTarget) {
         model.select(target)
         dismiss()
+        Task { await model.connect() }
     }
 }
