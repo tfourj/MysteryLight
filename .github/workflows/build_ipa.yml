@@ -1,0 +1,67 @@
+name: Build MysteryLight .ipa (Unsigned)
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/build_ipa.yml"
+      - "Config/**"
+      - "core/**"
+      - "MysteryLight/**"
+      - "MysteryLight.xcodeproj/**"
+      - "MysteryLightTunnel/**"
+      - "scripts/**"
+      - "Shared/**"
+  push:
+    branches: [main]
+    tags: ["*"]
+    paths:
+      - ".github/workflows/build_ipa.yml"
+      - "Config/**"
+      - "core/**"
+      - "MysteryLight/**"
+      - "MysteryLight.xcodeproj/**"
+      - "MysteryLightTunnel/**"
+      - "scripts/**"
+      - "Shared/**"
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: xcode-27
+    timeout-minutes: 60
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+      with:
+        fetch-depth: 0
+        fetch-tags: true
+
+    - name: Set up Go
+      uses: actions/setup-go@v5
+      with:
+        go-version-file: core/go.mod
+        cache-dependency-path: core/go.sum
+
+    - name: Set up Xcode
+      uses: maxim-lobanov/setup-xcode@v1
+      with:
+        xcode-version: "27.2"
+
+    - name: Show versions
+      run: |
+        xcodebuild -version
+        go version
+
+    - name: Build Mysterium core
+      run: ./scripts/build-core.sh
+
+    - name: Build IPA
+      run: ./scripts/build-ipa.sh
+
+    - name: Upload IPA artifact
+      uses: actions/upload-artifact@v4
+      with:
+        name: MysteryLight
+        path: build/*.ipa
