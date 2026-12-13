@@ -31,6 +31,18 @@ enum Format {
         value.formatted(.number.precision(.fractionLength(digits))) + " MYST"
     }
 
+    /// Small amounts keep up to three significant digits, so a session's first spend,
+    /// often well below 0.0001, does not show as zero.
+    static func spent(_ value: Double) -> String {
+        if value <= 0 {
+            return "0 MYST"
+        }
+        if value >= 0.01 {
+            return myst(value, digits: 4)
+        }
+        return value.formatted(.number.precision(.significantDigits(1...3))) + " MYST"
+    }
+
     static func bytes(_ value: Int64) -> String {
         let formatter = ByteCountFormatter()
         formatter.countStyle = .file
