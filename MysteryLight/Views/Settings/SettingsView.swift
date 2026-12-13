@@ -89,6 +89,10 @@ struct SettingsView: View {
                 toggleRow("Kill switch", isOn: model.preferences.killSwitch)
                 toggleRow("Connect on demand", isOn: model.preferences.connectOnDemand)
                 toggleRow("Allow local network", isOn: model.preferences.allowLAN)
+                toggleRow("Hotspot proxy", isOn: model.preferences.hotspotProxy)
+                if model.wrappedValue.preferences.hotspotProxy {
+                    ValueRow(label: "Proxy address", value: Self.proxyAddress, monospaced: true)
+                }
                 HStack {
                     Text("DNS")
                         .foregroundStyle(Color.textPrimary)
@@ -165,6 +169,8 @@ struct SettingsView: View {
     }
 
     // MARK: Rows
+
+    private static let proxyAddress = "\(HotspotProxyEndpoint.host):\(HotspotProxyEndpoint.port)"
 
     private func toggleRow(_ title: String, isOn: Binding<Bool>) -> some View {
         Toggle(title, isOn: isOn)
