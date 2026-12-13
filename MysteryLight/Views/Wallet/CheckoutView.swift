@@ -32,10 +32,12 @@ struct CheckoutView: View {
                     }
                     // The site's address, so it is clear who is asking for the card.
                     ToolbarItem(placement: .principal) {
-                        Label(page.host, systemImage: "lock.fill")
-                            .labelStyle(.titleAndIcon)
-                            .font(.subheadline.weight(.medium))
-                            .lineLimit(1)
+                        if !page.host.isEmpty {
+                            Label(page.host, systemImage: "lock.fill")
+                                .labelStyle(.titleAndIcon)
+                                .font(.subheadline.weight(.medium))
+                                .lineLimit(1)
+                        }
                     }
                 }
         }
