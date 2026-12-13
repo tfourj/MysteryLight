@@ -127,6 +127,8 @@ final class AppModel {
             if let saved = LocalStore.load(CachedBalance.self, from: Files.balance), saved.address == address {
                 balance = saved.value
             }
+            // The spinner shows from launch: a fresh balance needs the node, which takes a while to start.
+            balanceRefreshing = true
             phase = .ready
         }
 
@@ -135,6 +137,7 @@ final class AppModel {
         } catch {
             log.error("Node start failed: \(error.localizedDescription)")
             bootstrapTask = nil
+            balanceRefreshing = false
             if address == nil {
                 phase = .failed(error.localizedDescription)
             }
@@ -150,6 +153,7 @@ final class AppModel {
         } catch where error.localizedDescription.contains("identity not found") {
             SharedSettings.identityAddress = nil
             identity = nil
+            balanceRefreshing = false
             phase = .onboarding
             return
         } catch {
