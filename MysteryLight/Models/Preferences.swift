@@ -14,7 +14,7 @@ nonisolated struct Preferences: Codable, Equatable, Sendable {
     var hotspotProxy = false
     var locationSort = LocationSort.name
     /// Account, Settings and Console as tabs instead of sheets opened from Home.
-    var tabBar = false
+    var tabBar = true
 
     init() {}
 
