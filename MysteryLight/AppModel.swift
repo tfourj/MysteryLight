@@ -187,6 +187,19 @@ final class AppModel {
         return url
     }
 
+    /// QR code text that moves the current identity to another phone with MysteryLight.
+    func transferCode() async throws -> String {
+        guard let identity else { throw NodeError.message("No identity") }
+        let passphrase = try IdentityTransfer.newPassphrase()
+        let keystore = try await node.exportKeystore(identity.address, passphrase: passphrase)
+        return try IdentityTransfer(keystore: keystore, passphrase: passphrase).code()
+    }
+
+    /// Imports and selects an identity scanned from another phone.
+    func importTransfer(_ transfer: IdentityTransfer) async throws {
+        try await importKeystore(transfer.keystore, passphrase: transfer.passphrase)
+    }
+
     func registrationFee() async throws -> Double {
         try await node.registrationFee()
     }
