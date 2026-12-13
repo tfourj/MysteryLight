@@ -100,11 +100,11 @@ struct WalletView: View {
 
     @ViewBuilder
     private var sessions: some View {
-        if !model.sessions.isEmpty {
+        if !model.identitySessions.isEmpty {
             VStack(spacing: 8) {
                 SectionLabel("Recent sessions")
                 RowGroup {
-                    ForEach(model.sessions.prefix(20)) { session in
+                    ForEach(model.identitySessions.prefix(20)) { session in
                         SessionRow(session: session)
                     }
                 }
