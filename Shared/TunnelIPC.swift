@@ -5,6 +5,8 @@ import Foundation
 nonisolated enum TunnelStartOption {
     static let providers = "providers"
     static let country = "country"
+    /// Node IP type, empty for any. Not applied when the app names the nodes itself.
+    static let ipType = "ipType"
 }
 
 /// Messages the app sends with `sendProviderMessage`.

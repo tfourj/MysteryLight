@@ -23,6 +23,8 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         request.providers = options?[TunnelStartOption.providers] as? String
             ?? target?.providerIDs.joined(separator: ",") ?? ""
         request.country = options?[TunnelStartOption.country] as? String ?? target?.country ?? ""
+        request.ipType = options?[TunnelStartOption.ipType] as? String
+            ?? (target?.providerIDs.isEmpty == false ? "" : SharedSettings.nodeType)
         request.dnsOption = SharedSettings.dnsOption
 
         startMemoryTimer()
@@ -39,7 +41,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
                     $0.phase = "Connecting"
                 }
 
-                logger.info("Connecting, providers: \(request.providers, privacy: .public), country: \(request.country, privacy: .public)")
+                logger.info("Connecting, providers: \(request.providers, privacy: .public), country: \(request.country, privacy: .public), type: \(request.ipType, privacy: .public)")
                 if let result = node.connect(request), !result.errorCode.isEmpty {
                     throw Self.error("\(result.errorCode): \(result.errorMessage)")
                 }

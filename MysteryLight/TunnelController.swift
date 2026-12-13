@@ -40,11 +40,13 @@ final class TunnelController {
         errorMessage = ""
         SharedSettings.lastTarget = target
         SharedSettings.dnsOption = preferences.dns.rawValue
+        SharedSettings.nodeType = preferences.nodeType.rawValue
         do {
             let manager = try await preparedManager(preferences)
             let options: [String: NSObject] = [
                 TunnelStartOption.providers: providers.joined(separator: ",") as NSString,
                 TunnelStartOption.country: target.country as NSString,
+                TunnelStartOption.ipType: (target.providerIDs.isEmpty ? preferences.nodeType.rawValue : "") as NSString,
             ]
             try manager.connection.startVPNTunnel(options: options)
         } catch {
