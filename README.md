@@ -11,9 +11,10 @@ Unofficial third-party iOS client for the [Mysterium Dark](https://play.google.c
 ## App Screenshots
 
 <p align="center">
-  <img src=".github/assets/screenshots/onboarding.png" alt="MysteryLight welcome screen" width="30%">
-  <img src=".github/assets/screenshots/home.png" alt="MysteryLight home screen while connected" width="30%">
-  <img src=".github/assets/screenshots/settings.png" alt="MysteryLight settings screen" width="30%">
+  <img src=".github/assets/screenshots/onboarding.png" alt="MysteryLight welcome screen" width="24%">
+  <img src=".github/assets/screenshots/home.png" alt="MysteryLight home screen while connected" width="24%">
+  <img src=".github/assets/screenshots/account.png" alt="MysteryLight account tab with wallet and identity" width="24%">
+  <img src=".github/assets/screenshots/settings.png" alt="MysteryLight settings tab" width="24%">
 </p>
 
 ## What It Does
