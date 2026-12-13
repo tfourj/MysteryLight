@@ -56,6 +56,20 @@ jobs:
         xcodebuild -version
         go version
 
+    - name: Match app version to tag
+      if: startsWith(github.ref, 'refs/tags/v')
+      run: |
+        version="${GITHUB_REF_NAME#v}"
+        if ! echo "$version" | grep -Eq '^[0-9]+(\.[0-9]+){1,2}$'; then
+          echo "Tag $GITHUB_REF_NAME is not a plain version, keeping Version.xcconfig"
+          exit 0
+        fi
+        current="$(sed -n 's/^APP_VERSION = //p' Version.xcconfig)"
+        if [ "$current" != "$version" ]; then
+          echo "::warning::Version.xcconfig says $current but the tag is $GITHUB_REF_NAME. Building as $version."
+          sed -i '' "s/^APP_VERSION = .*/APP_VERSION = $version/" Version.xcconfig
+        fi
+
     - name: Build Mysterium core
       run: ./scripts/build-core.sh
 
