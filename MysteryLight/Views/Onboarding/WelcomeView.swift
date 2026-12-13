@@ -55,9 +55,10 @@ struct WelcomeView: View {
                 .fill(Color.surface)
                 .frame(width: 88, height: 88)
                 .overlay(RoundedRectangle(cornerRadius: 22).stroke(Color.line))
-            Image(systemName: "lightbulb.min")
-                .font(.system(size: 34, weight: .regular))
-                .foregroundStyle(Color.textPrimary)
+            Image("Mark")
+                .resizable()
+                .scaledToFit()
+                .frame(width: 84, height: 84)
         }
         .accessibilityHidden(true)
     }
