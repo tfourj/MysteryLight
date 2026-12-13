@@ -1,10 +1,10 @@
 import Foundation
 import MysteriumCore
 import NetworkExtension
-import os
 
 final class PacketTunnelProvider: NEPacketTunnelProvider {
-    private let logger = Logger(subsystem: "com.tfourj.MysteryLight.Tunnel", category: "provider")
+    private let log = AppLog.tunnel
+    private var snapshotWrites = 0
     private let stateQueue = DispatchQueue(label: "com.tfourj.MysteryLight.Tunnel.state")
     private let workQueue = DispatchQueue(label: "com.tfourj.MysteryLight.Tunnel.work")
 
@@ -41,7 +41,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
                     $0.phase = "Connecting"
                 }
 
-                logger.info("Connecting, providers: \(request.providers, privacy: .public), country: \(request.country, privacy: .public), type: \(request.ipType, privacy: .public)")
+                log.info("Connecting, providers: \(request.providers), country: \(request.country), type: \(request.ipType)")
                 if let result = node.connect(request), !result.errorCode.isEmpty {
                     throw Self.error("\(result.errorCode): \(result.errorMessage)")
                 }
@@ -52,10 +52,10 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
                     $0.providerID = status?.providerID ?? ""
                     $0.country = status?.country ?? ""
                 }
-                logger.info("Connected to \(status?.providerID ?? "", privacy: .public)")
+                log.info("Connected to \(status?.providerID ?? "") in \(status?.country ?? "")")
                 completionHandler(nil)
             } catch {
-                logger.error("Start failed: \(error.localizedDescription, privacy: .public)")
+                log.error("Start failed: \(error.localizedDescription)")
                 update {
                     $0.phase = "Failed"
                     $0.lastError = error.localizedDescription
@@ -67,7 +67,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
     }
 
     override func stopTunnel(with reason: NEProviderStopReason, completionHandler: @escaping () -> Void) {
-        logger.info("Stopping tunnel, reason \(reason.rawValue)")
+        log.info("Stopping tunnel, reason \(reason.rawValue)")
         workQueue.async { [self] in
             stopNode()
             update { $0.phase = "Stopped" }
@@ -91,6 +91,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
     // MARK: Node
 
     private func startNode() throws -> MlcoreNode {
+        NodeLogForwarder.install(log)
         MlcoreConfigureMemory(Self.goMemoryLimitMB, Self.goGCPercent)
 
         let directory = AppGroup.tunnelNodeDirectory
@@ -104,6 +105,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         }
 
         node.onStatus(StatusCallback { [weak self] state in
+            self?.log.info("Node state: \(state)")
             self?.update { $0.nodeState = state }
         })
         node.onStatistics(StatisticsCallback { [weak self] seconds, received, sent, spent in
@@ -162,8 +164,12 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         let data = stateQueue.sync { try? JSONEncoder().encode(snapshot) }
         try? data?.write(to: AppGroup.tunnelSnapshot, options: .atomic)
 
+        // Every 15th snapshot, about every 30 s, so memory shows in the log without flooding it.
+        snapshotWrites += 1
+        guard snapshotWrites % 15 == 1 else { return }
         let memory = stateQueue.sync { snapshot.memory }
-        logger.debug("footprint \(memory.footprint >> 20) MB, peak \(memory.peakFootprint >> 20) MB, go heap \(memory.goHeapInuse >> 20) MB")
+        let footprint = memory.footprint >> 20, peak = memory.peakFootprint >> 20
+        log.debug("Memory: footprint \(footprint) MB, peak \(peak) MB, go heap \(memory.goHeapInuse >> 20) MB", category: "memory")
     }
 
     private static func error(_ message: String) -> NSError {

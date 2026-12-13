@@ -1,12 +1,10 @@
 import Foundation
 import MysteriumCore
 import NetworkExtension
-import os
 
 /// Collects the tunnel settings the node asks for and applies them on `establish`.
 /// The Go side then finds the utun socket itself.
 final class TunnelSettingsBuilder: NSObject, MlcoreTunnelSetupProtocol {
-    private let logger = Logger(subsystem: "com.tfourj.MysteryLight.Tunnel", category: "settings")
     private weak var provider: NEPacketTunnelProvider?
 
     private var addresses: [(String, Int)] = []
@@ -46,7 +44,7 @@ final class TunnelSettingsBuilder: NSObject, MlcoreTunnelSetupProtocol {
         }
 
         let settings = makeSettings()
-        logger.info("Applying tunnel settings: \(self.addresses.count) addresses, \(self.dnsServers.count) DNS servers")
+        AppLog.tunnel.info("Applying tunnel settings: \(addresses.count) addresses, \(dnsServers.count) DNS servers")
 
         let done = DispatchSemaphore(value: 0)
         var applyError: Error?
