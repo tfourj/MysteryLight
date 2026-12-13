@@ -19,6 +19,7 @@ struct SettingsView: View {
                     privacy($model)
                     connection($model)
                     priceLimits($model)
+                    tunnelMemory
                     advanced
                 }
                 .padding(.horizontal, 16)
@@ -119,13 +120,15 @@ struct SettingsView: View {
         }
     }
 
-    private var advanced: some View {
-        VStack(spacing: 8) {
-            SectionLabel("Advanced")
-            RowGroup {
-                let memory = model.tunnel.snapshot.memory
-                if memory.footprint > 0 {
-                    ValueRow(label: "Tunnel memory", value: Format.bytes(memory.footprint))
+    /// Memory of the tunnel extension, which runs the node while connected. Shown once the tunnel reports it.
+    @ViewBuilder
+    private var tunnelMemory: some View {
+        let memory = model.tunnel.snapshot.memory
+        if memory.footprint > 0 {
+            VStack(spacing: 8) {
+                SectionLabel("Tunnel memory")
+                RowGroup {
+                    ValueRow(label: "In use", value: Format.bytes(memory.footprint))
                     ValueRow(label: "Peak", value: Format.bytes(memory.peakFootprint))
                     ValueRow(label: "Go heap", value: Format.bytes(memory.goHeapInuse))
                     ValueRow(label: "Goroutines", value: "\(memory.goroutines)")
@@ -133,10 +136,18 @@ struct SettingsView: View {
                         Button {
                             Task { await model.tunnel.freeMemory() }
                         } label: {
-                            actionRow("Free tunnel memory", systemImage: "arrow.down.circle")
+                            actionRow("Free memory", systemImage: "arrow.down.circle")
                         }
                     }
                 }
+            }
+        }
+    }
+
+    private var advanced: some View {
+        VStack(spacing: 8) {
+            SectionLabel("Advanced")
+            RowGroup {
                 NavigationLink {
                     ConsoleView()
                 } label: {
