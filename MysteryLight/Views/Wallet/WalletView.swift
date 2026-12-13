@@ -46,9 +46,16 @@ struct WalletView: View {
                 .monospacedDigit()
                 .foregroundStyle(Color.textPrimary)
                 .contentTransition(.numericText())
-            Text("MYST")
-                .font(.subheadline.weight(.medium))
-                .foregroundStyle(Color.textTertiary)
+            HStack(spacing: 6) {
+                Text("MYST")
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(Color.textTertiary)
+                if model.balanceRefreshing {
+                    ProgressView()
+                        .controlSize(.mini)
+                        .tint(Color.textTertiary)
+                }
+            }
         }
         .padding(.top, 12)
     }

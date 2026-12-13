@@ -86,6 +86,11 @@ struct HomeView: View {
                     Text(model.balance.map { Format.myst($0) } ?? "–")
                         .font(.subheadline.weight(.medium))
                         .monospacedDigit()
+                    if model.balanceRefreshing {
+                        ProgressView()
+                            .controlSize(.mini)
+                            .tint(Color.textSecondary)
+                    }
                 }
                 .foregroundStyle(Color.textPrimary)
                 .padding(.horizontal, 14)
