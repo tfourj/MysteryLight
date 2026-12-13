@@ -66,7 +66,7 @@ struct SpikeView: View {
         Section {
             if tunnel.isActive {
                 Button("Disconnect", role: .destructive) {
-                    tunnel.disconnect()
+                    Task { await tunnel.disconnect() }
                 }
             } else {
                 Button("Connect") {

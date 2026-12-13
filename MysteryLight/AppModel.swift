@@ -1,0 +1,287 @@
+import Foundation
+import NetworkExtension
+import Observation
+
+/// App state shared by all screens.
+@Observable
+final class AppModel {
+    enum Phase: Equatable {
+        case loading
+        case onboarding
+        case ready
+        case failed(String)
+    }
+
+    private(set) var phase = Phase.loading
+    private(set) var identity: IdentityInfo?
+    private(set) var balance: Double?
+    private(set) var proposals: [Proposal] = []
+    private(set) var proposalsLoading = false
+    private(set) var proposalsError: String?
+    private(set) var publicLocation: PublicLocation?
+    private(set) var target: ConnectTarget
+    private(set) var recentTargets: [ConnectTarget]
+    private(set) var savedProviders: Set<String>
+    private(set) var sessions: [SessionRecord]
+    var connectError: String?
+
+    var preferences: Preferences {
+        didSet {
+            guard preferences != oldValue else { return }
+            LocalStore.save(preferences, to: Files.preferences)
+            SharedSettings.dnsOption = preferences.dns.rawValue
+            Task { await tunnel.apply(preferences) }
+        }
+    }
+
+    let tunnel = TunnelController()
+    private let node = NodeService()
+
+    private enum Files {
+        static let preferences = "preferences.json"
+        static let recents = "recent-targets.json"
+        static let saved = "saved-providers.json"
+        static let sessions = "sessions.json"
+    }
+
+    init() {
+        target = SharedSettings.lastTarget ?? ConnectTarget(country: "")
+        preferences = LocalStore.load(Preferences.self, from: Files.preferences) ?? Preferences()
+        recentTargets = LocalStore.load([ConnectTarget].self, from: Files.recents) ?? []
+        savedProviders = LocalStore.load(Set<String>.self, from: Files.saved) ?? []
+        sessions = LocalStore.load([SessionRecord].self, from: Files.sessions) ?? []
+
+        tunnel.onSessionEnded = { [weak self] snapshot in
+            self?.recordSession(snapshot)
+        }
+        tunnel.onStatusChange = { [weak self] status in
+            self?.statusChanged(status)
+        }
+    }
+
+    // MARK: Startup and identity
+
+    func bootstrap() async {
+        phase = .loading
+        do {
+            try await node.start()
+        } catch {
+            phase = .failed(error.localizedDescription)
+            return
+        }
+
+        await tunnel.load()
+        Task { await refreshPublicLocation() }
+
+        guard let address = SharedSettings.identityAddress else {
+            phase = .onboarding
+            return
+        }
+        do {
+            identity = try await node.identity(address)
+            phase = .ready
+            await refreshAll()
+        } catch {
+            phase = .onboarding
+        }
+    }
+
+    func createIdentity() async throws {
+        try await useIdentity(node.createIdentity())
+    }
+
+    func importKeystore(_ data: Data, passphrase: String) async throws {
+        try await useIdentity(node.importKeystore(data, passphrase: passphrase))
+    }
+
+    func importPrivateKey(_ key: String) async throws {
+        try await useIdentity(node.importPrivateKey(key))
+    }
+
+    func exportKeystore(passphrase: String) async throws -> URL {
+        guard let identity else { throw NodeError.message("No identity") }
+        let data = try await node.exportKeystore(identity.address, passphrase: passphrase)
+        let url = FileManager.default.temporaryDirectory.appending(path: "\(identity.address).json")
+        try data.write(to: url, options: [.atomic, .completeFileProtection])
+        return url
+    }
+
+    func registrationFee() async throws -> Double {
+        try await node.registrationFee()
+    }
+
+    func register() async throws {
+        guard let identity else { return }
+        try await node.register(identity.address)
+        self.identity = try await node.identity(identity.address)
+    }
+
+    /// Removes identities, node data and history. The app starts over at onboarding.
+    func resetAll() async {
+        await tunnel.disconnect()
+        let fm = FileManager.default
+        for url in [AppGroup.keystoreDirectory, AppGroup.appNodeDirectory, AppGroup.tunnelNodeDirectory] {
+            try? fm.removeItem(at: url)
+        }
+        try? fm.removeItem(at: URL.applicationSupportDirectory)
+        KeychainSecret.delete()
+        SharedSettings.identityAddress = nil
+        SharedSettings.lastTarget = nil
+        exit(0)
+    }
+
+    private func useIdentity(_ info: IdentityInfo) async {
+        SharedSettings.identityAddress = info.address
+        identity = info
+        phase = .ready
+        await refreshAll()
+    }
+
+    // MARK: Data
+
+    func refreshAll() async {
+        async let proposals: Void = loadProposals()
+        async let balance: Void = refreshBalance()
+        _ = await (proposals, balance)
+    }
+
+    func loadProposals() async {
+        proposalsLoading = true
+        defer { proposalsLoading = false }
+        do {
+            proposals = try await node.proposals()
+            proposalsError = nil
+        } catch {
+            proposalsError = error.localizedDescription
+        }
+    }
+
+    func refreshBalance() async {
+        guard let identity else { return }
+        balance = try? await node.balance(identity.address, refresh: true)
+        if let updated = try? await node.identity(identity.address) {
+            self.identity = updated
+        }
+    }
+
+    func refreshPublicLocation() async {
+        publicLocation = try? await PublicIPService.fetch()
+    }
+
+    // MARK: Nodes
+
+    /// Nodes within the price limits.
+    var affordableProposals: [Proposal] {
+        proposals.filter { p in
+            if let max = preferences.maxPricePerGiB, p.pricePerGiB > max { return false }
+            if let max = preferences.maxPricePerHour, p.pricePerHour > max { return false }
+            return true
+        }
+    }
+
+    func proposals(in country: String) -> [Proposal] {
+        affordableProposals.filter { country.isEmpty || $0.country == country }
+    }
+
+    func proposal(_ providerID: String) -> Proposal? {
+        proposals.first { $0.providerId == providerID }
+    }
+
+    func isSaved(_ providerID: String) -> Bool {
+        savedProviders.contains(providerID)
+    }
+
+    func toggleSaved(_ providerID: String) {
+        if savedProviders.contains(providerID) {
+            savedProviders.remove(providerID)
+        } else {
+            savedProviders.insert(providerID)
+        }
+        LocalStore.save(savedProviders, to: Files.saved)
+    }
+
+    func select(_ newTarget: ConnectTarget) {
+        target = newTarget
+        SharedSettings.lastTarget = newTarget
+    }
+
+    // MARK: Connection
+
+    func connect() async {
+        connectError = nil
+        let candidates = candidateProviders(for: target)
+        guard !candidates.isEmpty else {
+            connectError = proposals.isEmpty
+                ? "No nodes loaded yet. Check your connection."
+                : "No nodes in \(CountryName.name(for: target.country)) within your price limits."
+            return
+        }
+        remember(target)
+        await tunnel.connect(to: target, providers: candidates, preferences: preferences)
+        if !tunnel.errorMessage.isEmpty {
+            connectError = tunnel.errorMessage
+        }
+    }
+
+    func disconnect() async {
+        await tunnel.disconnect()
+    }
+
+    /// A chosen node, or the best ten by quality so the node can fall back if one fails.
+    private func candidateProviders(for target: ConnectTarget) -> [String] {
+        if !target.providerIDs.isEmpty {
+            return target.providerIDs
+        }
+        return proposals(in: target.country)
+            .sorted { $0.quality > $1.quality }
+            .prefix(10)
+            .map(\.providerId)
+    }
+
+    private func remember(_ target: ConnectTarget) {
+        recentTargets.removeAll { $0 == target }
+        recentTargets.insert(target, at: 0)
+        recentTargets = Array(recentTargets.prefix(6))
+        LocalStore.save(recentTargets, to: Files.recents)
+    }
+
+    private func statusChanged(_ status: NEVPNStatus) {
+        guard status == .connected || status == .disconnected else { return }
+        if status == .connected {
+            connectError = nil
+        }
+        if status == .disconnected, tunnel.snapshot.phase == "Failed" {
+            connectError = Self.readable(tunnel.snapshot.lastError)
+        }
+        Task {
+            // Give routes a moment to settle before asking for the public IP.
+            try? await Task.sleep(for: .seconds(1.5))
+            await refreshPublicLocation()
+            if status == .disconnected {
+                await refreshBalance()
+            }
+        }
+    }
+
+    private func recordSession(_ snapshot: TunnelSnapshot) {
+        let record = SessionRecord(
+            country: snapshot.country,
+            providerID: snapshot.providerID,
+            endedAt: snapshot.updatedAt,
+            seconds: snapshot.seconds,
+            bytesReceived: snapshot.bytesReceived,
+            bytesSent: snapshot.bytesSent,
+            spent: snapshot.spent
+        )
+        sessions.insert(record, at: 0)
+        sessions = Array(sessions.prefix(50))
+        LocalStore.save(sessions, to: Files.sessions)
+    }
+
+    private static func readable(_ error: String) -> String {
+        if error.contains("InsufficientBalance") {
+            return "Not enough MYST to start a session. Top up in Wallet."
+        }
+        return error.isEmpty ? "Could not connect." : error
+    }
+}

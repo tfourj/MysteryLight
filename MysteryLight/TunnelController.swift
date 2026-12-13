@@ -9,6 +9,11 @@ final class TunnelController {
     private(set) var snapshot = TunnelSnapshot()
     private(set) var errorMessage = ""
 
+    /// Called with the last snapshot when a connected session ends.
+    var onSessionEnded: ((TunnelSnapshot) -> Void)?
+    /// Called on every VPN status change.
+    var onStatusChange: ((NEVPNStatus) -> Void)?
+
     var isActive: Bool {
         [.connected, .connecting, .reasserting].contains(status)
     }
@@ -16,6 +21,7 @@ final class TunnelController {
     private var manager: NETunnelProviderManager?
     private var statusObserver: NSObjectProtocol?
     private var pollTask: Task<Void, Never>?
+    private var wasConnected = false
 
     func load() async {
         do {
@@ -23,49 +29,63 @@ final class TunnelController {
             manager = managers.first
             if let manager {
                 observe(manager)
-                status = manager.connection.status
-                startPolling()
+                setStatus(manager.connection.status)
             }
         } catch {
             errorMessage = error.localizedDescription
         }
     }
 
-    func connect(passphrase: String, providers: String, country: String) async {
+    func connect(to target: ConnectTarget, providers: [String], preferences: Preferences) async {
         errorMessage = ""
+        SharedSettings.lastTarget = target
+        SharedSettings.dnsOption = preferences.dns.rawValue
         do {
-            let manager = try await preparedManager()
+            let manager = try await preparedManager(preferences)
             let options: [String: NSObject] = [
-                TunnelStartOption.identityPassphrase: passphrase as NSString,
-                TunnelStartOption.providers: providers as NSString,
-                TunnelStartOption.country: country.uppercased() as NSString,
-                TunnelStartOption.dns: "auto" as NSString,
+                TunnelStartOption.providers: providers.joined(separator: ",") as NSString,
+                TunnelStartOption.country: target.country as NSString,
             ]
             try manager.connection.startVPNTunnel(options: options)
-            startPolling()
         } catch {
             errorMessage = error.localizedDescription
         }
     }
 
-    func disconnect() {
-        manager?.connection.stopVPNTunnel()
+    func disconnect() async {
+        guard let manager else { return }
+        // With on demand enabled the system would start the tunnel again right away.
+        if manager.isOnDemandEnabled {
+            manager.isOnDemandEnabled = false
+            try? await manager.saveToPreferences()
+        }
+        manager.connection.stopVPNTunnel()
+    }
+
+    /// Applies settings to an existing configuration. A new one gets them on first connect.
+    func apply(_ preferences: Preferences) async {
+        guard let manager else { return }
+        configure(manager, preferences)
+        do {
+            try await manager.saveToPreferences()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
     }
 
     func freeMemory() async {
         await send(.freeMemory)
     }
 
-    private func preparedManager() async throws -> NETunnelProviderManager {
+    /// Phase 0 spike screen entry point.
+    func connect(passphrase: String, providers: String, country: String) async {
+        let ids = providers.split(separator: ",").map(String.init)
+        await connect(to: ConnectTarget(country: country, providerIDs: ids), providers: ids, preferences: Preferences())
+    }
+
+    private func preparedManager(_ preferences: Preferences) async throws -> NETunnelProviderManager {
         let manager = manager ?? NETunnelProviderManager()
-
-        let proto = NETunnelProviderProtocol()
-        proto.providerBundleIdentifier = AppGroup.tunnelBundleIdentifier
-        proto.serverAddress = "Mysterium network"
-        manager.protocolConfiguration = proto
-        manager.localizedDescription = "MysteryLight"
-        manager.isEnabled = true
-
+        configure(manager, preferences)
         try await manager.saveToPreferences()
         try await manager.loadFromPreferences()
 
@@ -74,6 +94,22 @@ final class TunnelController {
             observe(manager)
         }
         return manager
+    }
+
+    private func configure(_ manager: NETunnelProviderManager, _ preferences: Preferences) {
+        let proto = (manager.protocolConfiguration as? NETunnelProviderProtocol) ?? NETunnelProviderProtocol()
+        proto.providerBundleIdentifier = AppGroup.tunnelBundleIdentifier
+        proto.serverAddress = "Mysterium network"
+        proto.includeAllNetworks = preferences.killSwitch
+        proto.excludeLocalNetworks = preferences.allowLAN
+        manager.protocolConfiguration = proto
+        manager.localizedDescription = "MysteryLight"
+        manager.isEnabled = true
+
+        let rule = NEOnDemandRuleConnect()
+        rule.interfaceTypeMatch = .any
+        manager.onDemandRules = [rule]
+        manager.isOnDemandEnabled = preferences.connectOnDemand
     }
 
     private func observe(_ manager: NETunnelProviderManager) {
@@ -86,9 +122,35 @@ final class TunnelController {
             queue: .main
         ) { [weak self] _ in
             MainActor.assumeIsolated {
-                self?.status = manager.connection.status
+                self?.setStatus(manager.connection.status)
             }
         }
+    }
+
+    private func setStatus(_ newStatus: NEVPNStatus) {
+        status = newStatus
+        onStatusChange?(newStatus)
+
+        if newStatus == .connected {
+            wasConnected = true
+        }
+        if isActive {
+            startPolling()
+        } else {
+            pollTask?.cancel()
+            pollTask = nil
+        }
+        if newStatus == .disconnected {
+            Task { await finishSession() }
+        }
+    }
+
+    private func finishSession() async {
+        await send(.snapshot)
+        if wasConnected, snapshot.seconds > 0 {
+            onSessionEnded?(snapshot)
+        }
+        wasConnected = false
     }
 
     private func startPolling() {
@@ -96,7 +158,7 @@ final class TunnelController {
         pollTask = Task { [weak self] in
             while !Task.isCancelled {
                 await self?.send(.snapshot)
-                try? await Task.sleep(for: .seconds(2))
+                try? await Task.sleep(for: .seconds(1))
             }
         }
     }
@@ -123,7 +185,7 @@ final class TunnelController {
         }
     }
 
-    /// After the extension exits, its last snapshot still holds the error and peak memory.
+    /// After the extension exits, its last snapshot still holds the error and totals.
     private func readSnapshotFile() {
         guard
             let data = try? Data(contentsOf: AppGroup.tunnelSnapshot),
