@@ -2,14 +2,38 @@ import Foundation
 
 /// Paths shared by the app and the packet tunnel extension.
 nonisolated enum AppGroup {
-    static let identifier = "group.com.tfourj.MysteryLight"
-    static let tunnelBundleIdentifier = "com.tfourj.MysteryLight.Tunnel"
+    static let defaultIdentifier = "group.com.tfourj.MysteryLight"
+    private static let defaultTunnelBundleIdentifier = "com.tfourj.MysteryLight.Tunnel"
+    static let tunnelExtensionName = "MysteryLightTunnel.appex"
 
+    /// The group the build was signed with. Sideloading tools often rename it, for example by
+    /// adding a team ID, so the project's name is only the fallback.
+    static let identifier: String = {
+        let groups = SigningInfo.current.appGroups
+        return groups.first { $0.hasPrefix(defaultIdentifier) } ?? groups.first ?? defaultIdentifier
+    }()
+
+    /// The embedded extension's identifier, which signing tools may also have renamed.
+    static var tunnelBundleIdentifier: String {
+        tunnelExtensionURL.flatMap { Bundle(url: $0)?.bundleIdentifier } ?? defaultTunnelBundleIdentifier
+    }
+
+    /// The tunnel extension inside the app bundle. Nil from the extension itself.
+    static var tunnelExtensionURL: URL? {
+        guard let plugIns = Bundle.main.builtInPlugInsURL else { return nil }
+        let url = plugIns.appending(path: tunnelExtensionName, directoryHint: .isDirectory)
+        return FileManager.default.fileExists(atPath: url.path) ? url : nil
+    }
+
+    static var isAvailable: Bool {
+        FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: identifier) != nil
+    }
+
+    /// Without the group, the app keeps running on its own storage so it can explain what is
+    /// wrong. The tunnel cannot share data with it then.
     static var container: URL {
-        guard let url = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: identifier) else {
-            fatalError("App Group \(identifier) is not configured")
-        }
-        return url
+        FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: identifier)
+            ?? URL.applicationSupportDirectory.appending(path: "AppGroupFallback", directoryHint: .isDirectory)
     }
 
     /// Keystore read by both nodes, encrypted with `KeychainSecret.keystorePassphrase()`.
