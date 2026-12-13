@@ -1,0 +1,20 @@
+diff --git a/router/router_desktop.go b/router/router_desktop.go
+index 71e526f..b0b5b66 100644
+--- a/router/router_desktop.go
++++ b/router/router_desktop.go
+@@ -1,4 +1,4 @@
+-//go:build !android
++//go:build !android && !ios
+ 
+ /*
+  * Copyright (C) 2021 The "MysteriumNetwork/node" Authors.
+diff --git a/router/router_mobile.go b/router/router_mobile.go
+index bcc14ef..7d35339 100644
+--- a/router/router_mobile.go
++++ b/router/router_mobile.go
+@@ -1,4 +1,4 @@
+-//go:build android
++//go:build android || ios
+ 
+ /*
+  * Copyright (C) 2021 The "MysteriumNetwork/node" Authors.
