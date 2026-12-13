@@ -36,7 +36,7 @@
         {
           "version": "1.2.1",
           "date": "2026-12-13T21:56:35Z",
-          "localizedDescription": "- If iOS fails a connect before the tunnel starts, as it can on the first connect after an update, the app tries again once by itself\n- Uptime, data and MYST spent update about once a second on phones where the tunnel does not answer status requests\n- The app can be added to AltStore or SideStore with this source: `https://raw.githubusercontent.com/tfourj/MysteryLight/main/altstore.json`\n\nRequires iOS 18 or later. The .ipa is unsigned: sign it with a paid Apple developer account, since free accounts cannot sign the Network Extension entitlement the VPN needs.",
+          "localizedDescription": "- If iOS fails a connect before the tunnel starts, as it can on the first connect after an update, the app tries again once by itself\n- Uptime, data and MYST spent update about once a second on phones where the tunnel does not answer status requests\n- The app can be added to AltStore or SideStore with this source: `https://raw.githubusercontent.com/tfourj/MysteryLight/refs/heads/main/altstore.json`\n\nRequires iOS 18 or later. The .ipa is unsigned: sign it with a paid Apple developer account, since free accounts cannot sign the Network Extension entitlement the VPN needs.",
           "downloadURL": "https://github.com/tfourj/MysteryLight/releases/download/v1.2.1/MysteryLight-v1.2.1.ipa",
           "size": 42618689,
           "buildVersion": "1",
