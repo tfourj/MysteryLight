@@ -25,7 +25,7 @@ struct CountryRow: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(CountryName.name(for: country))
                                 .foregroundStyle(Color.textPrimary)
-                            Text("\(nodes.count) nodes · from \(Price.perGiB(lowestPrice))")
+                            Text("\(NodeCount.text(nodes.count)) · from \(Price.perGiB(lowestPrice))")
                                 .font(.footnote)
                                 .foregroundStyle(Color.textTertiary)
                         }

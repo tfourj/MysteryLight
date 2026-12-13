@@ -38,11 +38,22 @@ struct CountryBadge: View {
     }
 
     var body: some View {
-        Text(code.isEmpty ? "··" : code.uppercased())
-            .font(.system(size: size == .large ? 15 : 11, weight: .medium, design: .monospaced))
+        label
             .foregroundStyle(Color.textPrimary)
             .frame(width: size == .large ? 44 : 32, height: size == .large ? 44 : 24)
             .background(Color.line, in: .rect(cornerRadius: size == .large ? 10 : 6))
+    }
+
+    /// No country means the best available node anywhere.
+    @ViewBuilder
+    private var label: some View {
+        if code.isEmpty {
+            Image(systemName: "bolt")
+                .font(.system(size: size == .large ? 17 : 12, weight: .semibold))
+        } else {
+            Text(code.uppercased())
+                .font(.system(size: size == .large ? 15 : 11, weight: .medium, design: .monospaced))
+        }
     }
 }
 

@@ -111,15 +111,11 @@ struct LocationsView: View {
             choose(ConnectTarget(country: ""))
         } label: {
             HStack(spacing: 12) {
-                Image(systemName: "bolt")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(Color.textPrimary)
-                    .frame(width: 32, height: 24)
-                    .background(Color.line, in: .rect(cornerRadius: 6))
+                CountryBadge(code: "")
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Best available")
                         .foregroundStyle(Color.textPrimary)
-                    Text("\(model.affordableProposals.count) nodes")
+                    Text(NodeCount.text(model.affordableProposals.count))
                         .font(.footnote)
                         .foregroundStyle(Color.textTertiary)
                 }

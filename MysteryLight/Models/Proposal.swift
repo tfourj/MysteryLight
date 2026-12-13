@@ -38,9 +38,15 @@ nonisolated struct Proposal: Codable, Sendable, Identifiable, Hashable {
     }
 }
 
+nonisolated enum NodeCount {
+    static func text(_ count: Int) -> String {
+        count == 1 ? "1 node" : "\(count.formatted()) nodes"
+    }
+}
+
 nonisolated enum CountryName {
     static func name(for code: String) -> String {
-        guard !code.isEmpty else { return "Any country" }
+        guard !code.isEmpty else { return "Best available" }
         return Locale.current.localizedString(forRegionCode: code) ?? code
     }
 }
