@@ -129,6 +129,11 @@ nonisolated final class NodeService: @unchecked Sendable {
         try await run("register") { try self.started().registerIdentity(address) }
     }
 
+    /// Version of the Mysterium node built into the core.
+    static var nodeVersion: String {
+        MlcoreNodeVersion()
+    }
+
     func topUpGateways() async throws -> [TopUpGateway] {
         let data = try await run("topUpGateways") { try self.started().topUpGateways() }
         return try JSONDecoder().decode([TopUpGateway].self, from: data)
