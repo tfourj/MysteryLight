@@ -7,6 +7,9 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
     private var snapshotWrites = 0
     private let stateQueue = DispatchQueue(label: "com.tfourj.MysteryLight.Tunnel.state")
     private let workQueue = DispatchQueue(label: "com.tfourj.MysteryLight.Tunnel.work")
+    /// Samples memory and writes the snapshot file. Separate from the work queue, which a
+    /// connect can hold for many seconds.
+    private let snapshotQueue = DispatchQueue(label: "com.tfourj.MysteryLight.Tunnel.snapshot")
 
     private var node: MlcoreNode?
     private var snapshot = TunnelSnapshot()
@@ -75,7 +78,8 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
             proxy = nil
             stopNode()
             update { $0.phase = "Stopped" }
-            writeSnapshot()
+            // Written before the extension exits, so the app reads the final totals.
+            snapshotQueue.sync { writeSnapshot() }
             memoryTimer?.cancel()
             memoryTimer = nil
             completionHandler()
@@ -174,15 +178,22 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
 
     // MARK: State
 
+    /// A phase change is written to the file right away, so the app sees it even when its
+    /// messages to the extension go unanswered.
     private func update(_ change: (inout TunnelSnapshot) -> Void) {
-        stateQueue.sync {
+        let phaseChanged = stateQueue.sync {
+            let phase = snapshot.phase
             change(&snapshot)
             snapshot.updatedAt = Date()
+            return snapshot.phase != phase
+        }
+        if phaseChanged {
+            snapshotQueue.async { [weak self] in self?.writeSnapshot() }
         }
     }
 
     private func startMemoryTimer() {
-        let timer = DispatchSource.makeTimerSource(queue: workQueue)
+        let timer = DispatchSource.makeTimerSource(queue: snapshotQueue)
         timer.schedule(deadline: .now(), repeating: .seconds(2))
         timer.setEventHandler { [weak self] in
             self?.sampleMemory()
