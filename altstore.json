@@ -1,0 +1,96 @@
+{
+  "name": "MysteryLight",
+  "identifier": "com.tfourj.MysteryLight.source",
+  "subtitle": "Unofficial iOS client for the Mysterium VPN network",
+  "iconURL": "https://raw.githubusercontent.com/tfourj/MysteryLight/main/.github/assets/icon.png",
+  "website": "https://github.com/tfourj/MysteryLight",
+  "tintColor": "#984BFF",
+  "apps": [
+    {
+      "name": "MysteryLight",
+      "bundleIdentifier": "com.tfourj.MysteryLight",
+      "developerName": "tfourj",
+      "subtitle": "Mysterium VPN on iPhone",
+      "localizedDescription": "Unofficial third-party client for the Mysterium VPN network. It runs the Mysterium node on device and connects over WireGuard.\n\nRequires a paid Apple developer account to sign: free accounts cannot sign the Network Extension entitlement the VPN needs, so the app installs but cannot connect.\n\nMysteryLight is not affiliated with, endorsed by or supported by Mysterium Dark, Mysterium Network or their team.",
+      "iconURL": "https://raw.githubusercontent.com/tfourj/MysteryLight/main/.github/assets/icon.png",
+      "tintColor": "#984BFF",
+      "category": "utilities",
+      "screenshots": [
+        {
+          "imageURL": "https://raw.githubusercontent.com/tfourj/MysteryLight/main/.github/assets/screenshots/onboarding.png",
+          "width": 552,
+          "height": 1200
+        },
+        {
+          "imageURL": "https://raw.githubusercontent.com/tfourj/MysteryLight/main/.github/assets/screenshots/home.png",
+          "width": 552,
+          "height": 1200
+        },
+        {
+          "imageURL": "https://raw.githubusercontent.com/tfourj/MysteryLight/main/.github/assets/screenshots/settings.png",
+          "width": 552,
+          "height": 1200
+        }
+      ],
+      "versions": [
+        {
+          "version": "1.2.1",
+          "date": "2026-12-13T21:56:35Z",
+          "localizedDescription": "- If iOS fails a connect before the tunnel starts, as it can on the first connect after an update, the app tries again once by itself\n- Uptime, data and MYST spent update about once a second on phones where the tunnel does not answer status requests\n- The app can be added to AltStore or SideStore with this source: `https://raw.githubusercontent.com/tfourj/MysteryLight/main/altstore.json`\n\nRequires iOS 18 or later. The .ipa is unsigned: sign it with a paid Apple developer account, since free accounts cannot sign the Network Extension entitlement the VPN needs.",
+          "downloadURL": "https://github.com/tfourj/MysteryLight/releases/download/v1.2.1/MysteryLight-v1.2.1.ipa",
+          "size": 42618689,
+          "buildVersion": "1",
+          "minOSVersion": "18.0"
+        },
+        {
+          "version": "1.2.0",
+          "date": "2026-12-13T15:02:42Z",
+          "localizedDescription": "- Card and PayPal top-ups open in the app and close by themselves when the payment is done, instead of ending on a share sheet\n- The wallet shows the last 5 entries under Recent activity, with the rest under Show all\n- Paid top-ups are listed in the wallet next to sessions\n\nRequires iOS 18 or later. The .ipa is unsigned: sign it with a paid Apple developer account, since free accounts cannot sign the Network Extension entitlement the VPN needs.",
+          "downloadURL": "https://github.com/tfourj/MysteryLight/releases/download/v1.2.0/MysteryLight-v1.2.0.ipa",
+          "size": 42618334,
+          "buildVersion": "1",
+          "minOSVersion": "18.0"
+        },
+        {
+          "version": "1.1.1",
+          "date": "2026-12-13T14:51:02Z",
+          "localizedDescription": "- Uptime, data and MYST spent keep updating during a session on slower phones, and the connecting steps show again\n- A failed connection no longer shows an old error from an earlier session\n\nRequires iOS 18 or later. The .ipa is unsigned: sign it with a paid Apple developer account, since free accounts cannot sign the Network Extension entitlement the VPN needs.",
+          "downloadURL": "https://github.com/tfourj/MysteryLight/releases/download/v1.1.1/MysteryLight-v1.1.1.ipa",
+          "size": 42562457,
+          "buildVersion": "1",
+          "minOSVersion": "18.0"
+        },
+        {
+          "version": "1.1.0",
+          "date": "2026-12-13T14:22:39Z",
+          "localizedDescription": "- Keep several identities on one phone and switch between them under Settings → Identities\n- Move an identity to another phone by QR code from Settings → Identity → Transfer to another phone. Showing the code asks for Face ID or the passcode\n- Wallet session history is kept per identity\n\nRequires iOS 18 or later. The .ipa is unsigned: sign it with a paid Apple developer account, since free accounts cannot sign the Network Extension entitlement the VPN needs.",
+          "downloadURL": "https://github.com/tfourj/MysteryLight/releases/download/v1.1.0/MysteryLight-v1.1.0.ipa",
+          "size": 42566249,
+          "buildVersion": "1",
+          "minOSVersion": "18.0"
+        },
+        {
+          "version": "1.0.0",
+          "date": "2026-12-13T13:51:41Z",
+          "localizedDescription": "First release of MysteryLight, an unofficial iOS client for the Mysterium Dark VPN.\n\n- Connect to Mysterium nodes over WireGuard, with the node running on device\n- Create an identity or import one from a keystore file or private key\n- Search nodes by country, city, ISP or node ID, filter by IP type and price, and sort by price, quality or node count\n- Kill switch, connect on demand, custom DNS and price limits\n- SOCKS5 and HTTP proxy for devices on your Personal Hotspot\n- Wallet with balance, session history and top up by PayPal, card, crypto or MYST\n- Console with app and tunnel logs\n\nRequires iOS 18 or later. The .ipa is unsigned: sign it with a paid Apple developer account, since free accounts cannot sign the Network Extension entitlement the VPN needs.",
+          "downloadURL": "https://github.com/tfourj/MysteryLight/releases/download/v1.0.0/MysteryLight-v1.0.0.ipa",
+          "size": 42498649,
+          "buildVersion": "1",
+          "minOSVersion": "18.0"
+        }
+      ],
+      "appPermissions": {
+        "entitlements": [
+          "com.apple.developer.networking.networkextension",
+          "com.apple.security.application-groups",
+          "keychain-access-groups"
+        ],
+        "privacy": {
+          "NSCameraUsageDescription": "Scan the code of an identity shown on another phone.",
+          "NSFaceIDUsageDescription": "Confirm it is you before showing an identity's transfer code."
+        }
+      }
+    }
+  ],
+  "news": []
+}
