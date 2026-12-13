@@ -30,7 +30,9 @@ final class AppModel {
             guard preferences != oldValue else { return }
             LocalStore.save(preferences, to: Files.preferences)
             SharedSettings.dnsOption = preferences.dns.rawValue
-            Task { await tunnel.apply(preferences) }
+            if preferences.affectsConfiguration(comparedTo: oldValue) {
+                Task { await tunnel.apply(preferences) }
+            }
         }
     }
 
@@ -87,15 +89,22 @@ final class AppModel {
     }
 
     func createIdentity() async throws {
-        try await useIdentity(node.createIdentity())
+        await useIdentity(try await node.createIdentity())
+        await finishOnboarding()
     }
 
+    /// Imports and selects the identity. Onboarding shows a preview, then calls `finishOnboarding`.
     func importKeystore(_ data: Data, passphrase: String) async throws {
-        try await useIdentity(node.importKeystore(data, passphrase: passphrase))
+        await useIdentity(try await node.importKeystore(data, passphrase: passphrase))
     }
 
     func importPrivateKey(_ key: String) async throws {
-        try await useIdentity(node.importPrivateKey(key))
+        await useIdentity(try await node.importPrivateKey(key))
+    }
+
+    func finishOnboarding() async {
+        phase = .ready
+        await loadProposals()
     }
 
     func exportKeystore(passphrase: String) async throws -> URL {
@@ -133,8 +142,8 @@ final class AppModel {
     private func useIdentity(_ info: IdentityInfo) async {
         SharedSettings.identityAddress = info.address
         identity = info
-        phase = .ready
-        await refreshAll()
+        balance = nil
+        await refreshBalance()
     }
 
     // MARK: Data

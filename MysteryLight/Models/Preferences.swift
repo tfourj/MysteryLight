@@ -8,6 +8,11 @@ nonisolated struct Preferences: Codable, Equatable, Sendable {
     var connectOnDemand = false
     var allowLAN = true
     var dns = DNSOption.auto
+
+    /// Whether the change has to be saved to the VPN configuration.
+    func affectsConfiguration(comparedTo other: Preferences) -> Bool {
+        killSwitch != other.killSwitch || connectOnDemand != other.connectOnDemand || allowLAN != other.allowLAN
+    }
 }
 
 nonisolated enum DNSOption: String, Codable, CaseIterable, Sendable {
