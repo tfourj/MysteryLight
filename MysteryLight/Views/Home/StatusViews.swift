@@ -81,14 +81,32 @@ struct ConnectedStatus: View {
 
             IPChange(original: original, current: location, ipType: ipType, hidden: hideIP)
 
-            HStack(spacing: 0) {
-                stat("Download", Format.bytes(snapshot.bytesReceived))
-                divider
-                stat("Upload", Format.bytes(snapshot.bytesSent))
-                divider
-                stat("Spent", Format.myst(snapshot.spent, digits: 4))
+            VStack(spacing: 0) {
+                HStack(spacing: 0) {
+                    stat("Download", Format.bytes(snapshot.bytesReceived))
+                    divider
+                    stat("Upload", Format.bytes(snapshot.bytesSent))
+                }
+                .padding(.vertical, 14)
+
+                Rectangle()
+                    .fill(Color.line)
+                    .frame(height: 1)
+
+                HStack {
+                    Text("Spent")
+                        .font(.subheadline)
+                        .foregroundStyle(Color.textTertiary)
+                    Spacer()
+                    Text(Format.spent(snapshot.spent))
+                        .font(.subheadline.weight(.semibold))
+                        .monospacedDigit()
+                        .foregroundStyle(Color.textPrimary)
+                        .contentTransition(.numericText())
+                }
+                .padding(.horizontal, 16)
+                .frame(minHeight: 46)
             }
-            .padding(.vertical, 14)
             .background(Color.surface, in: .rect(cornerRadius: 16))
             .padding(.top, 10)
         }
