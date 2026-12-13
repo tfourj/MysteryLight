@@ -252,10 +252,9 @@ final class AppModel {
     // MARK: Identities
 
     func loadIdentities() async {
+        // Keystore order, so rows stay in place when switching.
         guard let list = try? await node.identities() else { return }
-        // The current one first, the rest in keystore order.
-        let current = identity?.address
-        identities = list.filter { $0 == current } + list.filter { $0 != current }
+        identities = list
     }
 
     /// Adds a new identity and switches to it.
