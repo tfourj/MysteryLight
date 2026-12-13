@@ -50,6 +50,11 @@ final class AppModel {
     let tunnel = TunnelController()
     private let node = NodeService()
     private var bootstrapTask: Task<Void, Never>?
+    private var checkTask: Task<Void, Never>?
+    /// Nodes that connected but passed no traffic, with when. Automatic picks skip them for an hour.
+    private var deadProviders: [String: Date] = [:]
+    /// Nodes tried in a row after dead ones, reset by a connect the user starts.
+    private var autoSwitches = 0
     private let log = AppLog.app
 
     private enum Files {
@@ -291,6 +296,12 @@ final class AppModel {
     // MARK: Connection
 
     func connect() async {
+        autoSwitches = 0
+        await startConnection()
+    }
+
+    private func startConnection() async {
+        checkTask?.cancel()
         connectError = nil
         // Without a node list yet, an empty list lets the tunnel's node pick by country itself.
         let candidates = candidateProviders(for: target)
@@ -320,10 +331,44 @@ final class AppModel {
         if !target.providerIDs.isEmpty {
             return target.providerIDs
         }
-        return proposals(in: target.country)
+        let nodes = proposals(in: target.country)
+        let alive = nodes.filter { !isDead($0.providerId) }
+        return (alive.isEmpty ? nodes : alive)
             .sorted { $0.quality > $1.quality }
             .prefix(10)
             .map(\.providerId)
+    }
+
+    private func isDead(_ providerID: String) -> Bool {
+        guard let date = deadProviders[providerID] else { return false }
+        return date.timeIntervalSinceNow > -3600
+    }
+
+    /// Some nodes finish the handshake but forward nothing. Loads the public IP through the
+    /// tunnel, and if that fails moves to another node, or stops when the user picked this one.
+    private func checkConnection() async {
+        try? await Task.sleep(for: .seconds(1.5))
+        let location = try? await PublicIPService.fetch(attempts: 3, timeout: 8)
+        guard !Task.isCancelled, tunnel.status == .connected else { return }
+        if let location {
+            publicLocation = location
+            return
+        }
+
+        let provider = tunnel.snapshot.providerID
+        log.warning("Node \(provider) passed no traffic")
+        if !provider.isEmpty {
+            deadProviders[provider] = .now
+        }
+        if !target.providerIDs.isEmpty || autoSwitches >= 2 {
+            await tunnel.disconnect()
+            connectError = "Connected, but the node passed no traffic. Try another node."
+            return
+        }
+        autoSwitches += 1
+        log.info("Trying another node")
+        // Outside this task: the switch cancels it, which would cut the wait for the old tunnel short.
+        Task { await startConnection() }
     }
 
     private func remember(_ target: ConnectTarget) {
@@ -345,13 +390,16 @@ final class AppModel {
             connectError = Self.readable(tunnel.snapshot.lastError)
             log.error("Connection failed: \(tunnel.snapshot.lastError)")
         }
+        checkTask?.cancel()
+        if status == .connected {
+            checkTask = Task { await checkConnection() }
+            return
+        }
         Task {
             // Give routes a moment to settle before asking for the public IP.
             try? await Task.sleep(for: .seconds(1.5))
             await refreshPublicLocation()
-            if status == .disconnected {
-                await refreshBalance()
-            }
+            await refreshBalance()
         }
     }
 
