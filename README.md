@@ -20,7 +20,7 @@ Unofficial third-party iOS client for the [Mysterium Dark](https://play.google.c
 
 - Connects to Mysterium nodes from iPhone through a Packet Tunnel extension
 - Imports an existing identity from a keystore file, or creates a new one
-- Filters nodes by country, city or node ID, and by residential or hosting IPs
+- Search nodes by country, city, ISP or node ID, filter by IP type and price, and sort by price, quality or node count
 - Shows your original and new IP, with an option to blur them
 - Kill switch, connect on demand, custom DNS and price limits
 - SOCKS5 and HTTP proxy at `172.20.10.1:1080` for devices on your Personal Hotspot, since iOS does not send hotspot traffic through a VPN
