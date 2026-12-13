@@ -13,6 +13,7 @@ nonisolated enum SharedSettings {
     private enum Key {
         static let identityAddress = "identityAddress"
         static let dnsOption = "dnsOption"
+        static let nodeType = "nodeType"
         static let lastTarget = "lastTarget"
     }
 
@@ -25,6 +26,12 @@ nonisolated enum SharedSettings {
     static var dnsOption: String {
         get { defaults.string(forKey: Key.dnsOption) ?? "auto" }
         set { defaults.set(newValue, forKey: Key.dnsOption) }
+    }
+
+    /// Node IP type filter: residential, hosting, or empty for any.
+    static var nodeType: String {
+        get { defaults.string(forKey: Key.nodeType) ?? "" }
+        set { defaults.set(newValue, forKey: Key.nodeType) }
     }
 
     static var lastTarget: ConnectTarget? {

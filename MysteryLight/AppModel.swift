@@ -38,6 +38,7 @@ final class AppModel {
             guard preferences != oldValue else { return }
             LocalStore.save(preferences, to: Files.preferences)
             SharedSettings.dnsOption = preferences.dns.rawValue
+            SharedSettings.nodeType = preferences.nodeType.rawValue
             if preferences.affectsConfiguration(comparedTo: oldValue) {
                 Task { await tunnel.apply(preferences) }
             }
@@ -215,9 +216,10 @@ final class AppModel {
 
     // MARK: Nodes
 
-    /// Nodes within the price limits.
-    var affordableProposals: [Proposal] {
+    /// Nodes of the chosen type within the price limits.
+    var matchingProposals: [Proposal] {
         proposals.filter { p in
+            if !preferences.nodeType.matches(p.ipType) { return false }
             if let max = preferences.maxPricePerGiB, p.pricePerGiB > max { return false }
             if let max = preferences.maxPricePerHour, p.pricePerHour > max { return false }
             return true
@@ -225,7 +227,7 @@ final class AppModel {
     }
 
     func proposals(in country: String) -> [Proposal] {
-        affordableProposals.filter { country.isEmpty || $0.country == country }
+        matchingProposals.filter { country.isEmpty || $0.country == country }
     }
 
     func proposal(_ providerID: String) -> Proposal? {
@@ -257,7 +259,7 @@ final class AppModel {
         // Without a node list yet, an empty list lets the tunnel's node pick by country itself.
         let candidates = candidateProviders(for: target)
         if candidates.isEmpty, !proposals.isEmpty {
-            connectError = "No nodes in \(CountryName.name(for: target.country)) within your price limits."
+            connectError = "No matching nodes in \(CountryName.name(for: target.country)). Check node type and price limits."
             return
         }
         remember(target)

@@ -1,6 +1,6 @@
 import Foundation
 
-/// App settings. DNS also goes to `SharedSettings` because the tunnel reads it.
+/// App settings. DNS and node type also go to `SharedSettings` because the tunnel reads them.
 nonisolated struct Preferences: Codable, Equatable, Sendable {
     var maxPricePerGiB: Double?
     var maxPricePerHour: Double?
@@ -8,6 +8,22 @@ nonisolated struct Preferences: Codable, Equatable, Sendable {
     var connectOnDemand = false
     var allowLAN = true
     var dns = DNSOption.auto
+    var nodeType = NodeType.any
+
+    init() {}
+
+    /// Missing keys keep their defaults, so adding a setting never resets the others.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let defaults = Preferences()
+        maxPricePerGiB = try c.decodeIfPresent(Double.self, forKey: .maxPricePerGiB)
+        maxPricePerHour = try c.decodeIfPresent(Double.self, forKey: .maxPricePerHour)
+        killSwitch = try c.decodeIfPresent(Bool.self, forKey: .killSwitch) ?? defaults.killSwitch
+        connectOnDemand = try c.decodeIfPresent(Bool.self, forKey: .connectOnDemand) ?? defaults.connectOnDemand
+        allowLAN = try c.decodeIfPresent(Bool.self, forKey: .allowLAN) ?? defaults.allowLAN
+        dns = (try? c.decodeIfPresent(DNSOption.self, forKey: .dns)) ?? defaults.dns
+        nodeType = (try? c.decodeIfPresent(NodeType.self, forKey: .nodeType)) ?? defaults.nodeType
+    }
 
     /// Whether the change has to be saved to the VPN configuration.
     func affectsConfiguration(comparedTo other: Preferences) -> Bool {
@@ -24,6 +40,25 @@ nonisolated enum DNSOption: String, Codable, CaseIterable, Sendable {
         case .provider: "Node"
         case .system: "System"
         }
+    }
+}
+
+/// Which kind of IP the nodes have. Raw values are the discovery API's `ip_type`; empty means any.
+nonisolated enum NodeType: String, Codable, CaseIterable, Sendable {
+    case any = ""
+    case residential
+    case hosting
+
+    var label: String {
+        switch self {
+        case .any: "Both"
+        case .residential: "Residential"
+        case .hosting: "Hosting"
+        }
+    }
+
+    func matches(_ ipType: String) -> Bool {
+        self == .any || ipType == rawValue
     }
 }
 

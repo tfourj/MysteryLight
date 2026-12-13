@@ -115,7 +115,7 @@ struct LocationsView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Best available")
                         .foregroundStyle(Color.textPrimary)
-                    Text(NodeCount.text(model.affordableProposals.count))
+                    Text(NodeCount.text(model.matchingProposals.count))
                         .font(.footnote)
                         .foregroundStyle(Color.textTertiary)
                 }
@@ -141,7 +141,7 @@ struct LocationsView: View {
 
     private var countryGroups: [CountryGroup] {
         let needle = query.trimmingCharacters(in: .whitespaces).lowercased()
-        let nodes = model.affordableProposals.filter { node in
+        let nodes = model.matchingProposals.filter { node in
             switch filter {
             case .all: break
             case .saved: if !model.isSaved(node.providerId) { return false }
