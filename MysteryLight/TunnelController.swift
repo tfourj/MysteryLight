@@ -28,6 +28,10 @@ final class TunnelController {
     /// earlier session, and their errors and totals would be shown as this one's.
     private var connectStartedAt = Date.distantPast
     private var stopRequested = false
+    /// Options of the last connect, for starting it again.
+    private var startOptions: [String: NSObject] = [:]
+    /// Whether the last connect was already started again after iOS failed it.
+    private var restarted = false
 
     func load() async {
         do {
@@ -58,6 +62,8 @@ final class TunnelController {
             snapshot = TunnelSnapshot()
             loggedTimeout = false
             stopRequested = false
+            startOptions = options
+            restarted = false
             try manager.connection.startVPNTunnel(options: options)
         } catch {
             fail(error)
@@ -167,7 +173,7 @@ final class TunnelController {
         if newStatus == .disconnected {
             // Listeners see the session's final snapshot, with its error if it failed.
             Task {
-                await finishSession()
+                if await finishSession() { return }
                 onStatusChange?(newStatus)
             }
         } else {
@@ -185,20 +191,42 @@ final class TunnelController {
         }
     }
 
-    private func finishSession() async {
+    /// Returns true when it started the connection again.
+    private func finishSession() async -> Bool {
         await send(.snapshot)
         if wasConnected, snapshot.seconds > 0 {
             onSessionEnded?(snapshot)
         }
-        // A connect iOS ended before the extension reported anything: use the reason iOS gives.
-        let startedHere = connectStartedAt != .distantPast
-        if startedHere, !wasConnected, !stopRequested, snapshot.phase != "Failed", let manager,
-           let error = await Self.lastDisconnectError(manager.connection) {
-            snapshot.phase = "Failed"
-            snapshot.lastError = error.localizedDescription
-        }
+        let failedBeforeConnecting = !wasConnected && !stopRequested
         wasConnected = false
         stopRequested = false
+
+        // A connect iOS ended before the extension reported anything: use the reason iOS gives.
+        let startedAt = connectStartedAt
+        guard startedAt != .distantPast, failedBeforeConnecting, snapshot.phase != "Failed", let manager,
+              let error = await Self.lastDisconnectError(manager.connection),
+              connectStartedAt == startedAt
+        else { return false }
+
+        let nsError = error as NSError
+        let reason = "\(error.localizedDescription) (\(nsError.domain) \(nsError.code))"
+        // The first start after an app update can fail before the extension runs. A second one works.
+        if snapshot.phase == "Idle", !restarted {
+            restarted = true
+            AppLog.app.warning("VPN start failed before the tunnel ran, starting again: \(reason)", category: "vpn")
+            connectStartedAt = Date()
+            snapshot = TunnelSnapshot()
+            do {
+                try manager.connection.startVPNTunnel(options: startOptions)
+                return true
+            } catch {
+                AppLog.app.error("VPN: \(error.localizedDescription)", category: "vpn")
+            }
+        }
+        AppLog.app.error("VPN start failed: \(reason)", category: "vpn")
+        snapshot.phase = "Failed"
+        snapshot.lastError = error.localizedDescription
+        return false
     }
 
     private static func lastDisconnectError(_ connection: NEVPNConnection) async -> Error? {
