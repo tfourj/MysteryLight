@@ -22,6 +22,12 @@ iOS client for the [Mysterium Network](https://mysterium.network) dVPN, running 
 > [!NOTE]
 > MysteryLight is a personal project and is not published on the App Store. It was built with heavy AI assistance and is tested on my own devices, so expect bugs.
 
+## Download
+
+- Unsigned .ipa: [GitHub Actions](https://github.com/tfourj/MysteryLight/actions)
+
+Sign it with a paid Apple developer account. Free accounts cannot sign the Network Extension entitlement the VPN needs, so the app installs but cannot connect. If a signing tool drops or changes an entitlement, Home shows what is missing.
+
 ## Building
 
 Requirements: Xcode, Go and an Apple developer account with the Network Extension capability.
@@ -37,6 +43,8 @@ Requirements: Xcode, Go and an Apple developer account with the Network Extensio
 2. Open `MysteryLight.xcodeproj`, set your team and bundle IDs for the app and the `MysteryLightTunnel` extension, and update the App Group and keychain group in `Config/` to match.
 
 3. Build and run on a device.
+
+To build an unsigned .ipa into `build/`, run `./scripts/build-ipa.sh`.
 
 ## Credits & Acknowledgments
 
