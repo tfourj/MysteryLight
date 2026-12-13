@@ -1,14 +1,14 @@
 import SwiftUI
 
-/// All sessions of the current identity kept on this device.
+/// Sessions and paid top-ups of the current identity.
 struct HistoryView: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
         ScrollView {
             RowGroup {
-                ForEach(model.identitySessions) { session in
-                    SessionRow(session: session)
+                ForEach(model.walletEntries) { entry in
+                    WalletEntryRow(entry: entry)
                 }
             }
             .padding(.horizontal, 16)
@@ -17,5 +17,6 @@ struct HistoryView: View {
         .background(Color.sheet)
         .navigationTitle("History")
         .navigationBarTitleDisplayMode(.inline)
+        .refreshable { await model.loadTopUps() }
     }
 }

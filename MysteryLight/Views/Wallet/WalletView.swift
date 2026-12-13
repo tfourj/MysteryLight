@@ -22,13 +22,18 @@ struct WalletView: View {
                     if let identity = model.identity, !identity.isRegistered {
                         registration(identity)
                     }
-                    sessions
+                    history
                 }
                 .padding(.horizontal, 16)
                 .padding(.bottom, 24)
             }
-            .refreshable { await model.refreshBalance() }
+            .refreshable {
+                async let balance: Void = model.refreshBalance()
+                async let topUps: Void = model.loadTopUps()
+                _ = await (balance, topUps)
+            }
         }
+        .task { await model.loadTopUps() }
         .task {
             await model.refreshBalance()
             if model.identity?.isRegistered == false {
@@ -99,15 +104,16 @@ struct WalletView: View {
     }
 
     @ViewBuilder
-    private var sessions: some View {
-        if !model.identitySessions.isEmpty {
+    private var history: some View {
+        let entries = model.walletEntries
+        if !entries.isEmpty {
             VStack(spacing: 8) {
-                SectionLabel("Recent sessions")
+                SectionLabel("Recent activity")
                 RowGroup {
-                    ForEach(model.identitySessions.prefix(Self.recentCount)) { session in
-                        SessionRow(session: session)
+                    ForEach(entries.prefix(Self.recentCount)) { entry in
+                        WalletEntryRow(entry: entry)
                     }
-                    if model.identitySessions.count > Self.recentCount {
+                    if entries.count > Self.recentCount {
                         NavigationLink {
                             HistoryView()
                         } label: {
@@ -115,7 +121,7 @@ struct WalletView: View {
                                 Text("Show all")
                                     .foregroundStyle(Color.textPrimary)
                                 Spacer()
-                                Text("\(model.identitySessions.count)")
+                                Text("\(entries.count)")
                                     .foregroundStyle(Color.textSecondary)
                                 Image(systemName: "chevron.right")
                                     .font(.footnote.weight(.semibold))
@@ -146,7 +152,49 @@ struct WalletView: View {
     }
 }
 
-struct SessionRow: View {
+struct WalletEntryRow: View {
+    var entry: WalletEntry
+
+    var body: some View {
+        switch entry {
+        case .session(let session): SessionRow(session: session)
+        case .topUp(let topUp): TopUpRow(topUp: topUp)
+        }
+    }
+}
+
+private struct TopUpRow: View {
+    var topUp: TopUpRecord
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "plus")
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(Color.textPrimary)
+                .frame(width: 32, height: 24)
+                .background(Color.line, in: .rect(cornerRadius: 6))
+            VStack(alignment: .leading, spacing: 2) {
+                if let date = topUp.date {
+                    Text(date.formatted(.relative(presentation: .named)))
+                        .font(.subheadline)
+                        .foregroundStyle(Color.textPrimary)
+                }
+                Text("\(topUp.title) top-up")
+                    .font(topUp.date == nil ? .subheadline : .caption)
+                    .foregroundStyle(topUp.date == nil ? Color.textPrimary : Color.textTertiary)
+            }
+            Spacer()
+            Text("+\(Format.myst(topUp.myst, digits: 2))")
+                .font(.footnote)
+                .monospacedDigit()
+                .foregroundStyle(Color.textSecondary)
+        }
+        .padding(.horizontal, 14)
+        .frame(minHeight: 56)
+    }
+}
+
+private struct SessionRow: View {
     var session: SessionRecord
 
     var body: some View {
