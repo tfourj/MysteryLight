@@ -181,6 +181,12 @@ nonisolated final class NodeService: @unchecked Sendable {
         return try JSONDecoder().decode(TopUpOrder.self, from: data)
     }
 
+    /// All orders of the identity, with their dates when the payment service gives them.
+    func topUps(_ address: String) async throws -> [TopUpOrder] {
+        let data = try await run("topUps") { try self.started().topUps(address) }
+        return try JSONDecoder().decode([TopUpOrder].self, from: data)
+    }
+
     /// Waits for `start`, so screens opened during startup load once the node is up.
     private func started() throws -> MlcoreNode {
         condition.lock()
