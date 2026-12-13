@@ -35,6 +35,8 @@ final class AppModel {
     private(set) var recentTargets: [ConnectTarget]
     private(set) var savedProviders: Set<String>
     private(set) var sessions: [SessionRecord]
+    /// Addresses of all identities on this device, loaded by the identities screen.
+    private(set) var identities: [String] = []
     var connectError: String?
     /// Why this build cannot run the VPN, empty when it can.
     private(set) var signingProblems: [SigningProblem] = []
@@ -76,11 +78,8 @@ final class AppModel {
         static let balance = "balance.json"
     }
 
-    /// Last balance of an identity, shown at launch until the node has fetched a new one.
-    private struct CachedBalance: Codable {
-        var address: String
-        var value: Double
-    }
+    /// Last balance of each identity, shown at launch and after a switch until a new one is fetched.
+    private var cachedBalances: [String: Double]
 
     init() {
         target = SharedSettings.lastTarget ?? ConnectTarget(country: "")
@@ -89,6 +88,7 @@ final class AppModel {
         savedProviders = LocalStore.load(Set<String>.self, from: Files.saved) ?? []
         sessions = LocalStore.load([SessionRecord].self, from: Files.sessions) ?? []
         originalLocation = LocalStore.load(PublicLocation.self, from: Files.originalLocation)
+        cachedBalances = LocalStore.load([String: Double].self, from: Files.balance) ?? [:]
 
         tunnel.onSessionEnded = { [weak self] snapshot in
             self?.recordSession(snapshot)
@@ -124,9 +124,7 @@ final class AppModel {
         if let address {
             let cached = LocalStore.load(IdentityInfo.self, from: Files.identity)
             identity = cached?.address == address ? cached : nil
-            if let saved = LocalStore.load(CachedBalance.self, from: Files.balance), saved.address == address {
-                balance = saved.value
-            }
+            balance = cachedBalances[address]
             // The spinner shows from launch: a fresh balance needs the node, which takes a while to start.
             balanceRefreshing = true
             phase = .ready
@@ -239,11 +237,54 @@ final class AppModel {
         exit(0)
     }
 
+    /// Makes the identity current. A connection paid by another identity is ended first.
     private func useIdentity(_ info: IdentityInfo) async {
+        if let current = identity?.address, current != info.address, tunnel.isActive {
+            await tunnel.disconnect()
+        }
         SharedSettings.identityAddress = info.address
         identity = info
-        balance = nil
+        balance = cachedBalances[info.address]
         await refreshBalance()
+        await loadIdentities()
+    }
+
+    // MARK: Identities
+
+    func loadIdentities() async {
+        guard let list = try? await node.identities() else { return }
+        // The current one first, the rest in keystore order.
+        let current = identity?.address
+        identities = list.filter { $0 == current } + list.filter { $0 != current }
+    }
+
+    /// Adds a new identity and switches to it.
+    func addIdentity() async throws {
+        await useIdentity(try await node.createNewIdentity())
+    }
+
+    func switchIdentity(to address: String) async throws {
+        guard address != identity?.address else { return }
+        await useIdentity(try await node.identity(address))
+    }
+
+    /// Deletes another identity from this device. The current one cannot be removed.
+    func removeIdentity(_ address: String) async throws {
+        guard address != identity?.address else { return }
+        try await node.removeIdentity(address)
+        identities.removeAll { $0 == address }
+        cachedBalances[address] = nil
+        LocalStore.save(cachedBalances, to: Files.balance)
+    }
+
+    /// Sessions of the current identity, and older ones recorded before identities could be switched.
+    var identitySessions: [SessionRecord] {
+        sessions.filter { $0.identity == nil || $0.identity == identity?.address }
+    }
+
+    /// Last known balance of any identity on this device.
+    func cachedBalance(of address: String) -> Double? {
+        cachedBalances[address]
     }
 
     // MARK: Data
@@ -289,7 +330,8 @@ final class AppModel {
         defer { balanceRefreshing = false }
         if let value = try? await node.balance(identity.address, refresh: true) {
             balance = value
-            LocalStore.save(CachedBalance(address: identity.address, value: value), to: Files.balance)
+            cachedBalances[identity.address] = value
+            LocalStore.save(cachedBalances, to: Files.balance)
         }
         if let updated = try? await node.identity(identity.address) {
             self.identity = updated
@@ -477,7 +519,8 @@ final class AppModel {
             seconds: snapshot.seconds,
             bytesReceived: snapshot.bytesReceived,
             bytesSent: snapshot.bytesSent,
-            spent: snapshot.spent
+            spent: snapshot.spent,
+            identity: snapshot.identity.isEmpty ? identity?.address : snapshot.identity
         )
         sessions.insert(record, at: 0)
         sessions = Array(sessions.prefix(50))
