@@ -45,7 +45,7 @@ struct TopUpView: View {
             .padding(.horizontal, 16)
             .padding(.vertical, 12)
         }
-        .background(Color.sheet)
+        .pageBackground()
         .navigationTitle("Top up")
         .navigationBarTitleDisplayMode(.inline)
         .task { await loadGateways() }

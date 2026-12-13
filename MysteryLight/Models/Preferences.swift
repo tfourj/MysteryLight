@@ -13,6 +13,8 @@ nonisolated struct Preferences: Codable, Equatable, Sendable {
     var hideIPs = false
     var hotspotProxy = false
     var locationSort = LocationSort.name
+    /// Account, Settings and Console as tabs instead of sheets opened from Home.
+    var tabBar = true
 
     init() {}
 
@@ -30,6 +32,7 @@ nonisolated struct Preferences: Codable, Equatable, Sendable {
         hideIPs = try c.decodeIfPresent(Bool.self, forKey: .hideIPs) ?? defaults.hideIPs
         hotspotProxy = try c.decodeIfPresent(Bool.self, forKey: .hotspotProxy) ?? defaults.hotspotProxy
         locationSort = (try? c.decodeIfPresent(LocationSort.self, forKey: .locationSort)) ?? defaults.locationSort
+        tabBar = try c.decodeIfPresent(Bool.self, forKey: .tabBar) ?? defaults.tabBar
     }
 
     /// Whether the change has to be saved to the VPN configuration.

@@ -14,7 +14,7 @@ struct HistoryView: View {
             .padding(.horizontal, 16)
             .padding(.vertical, 12)
         }
-        .background(Color.sheet)
+        .pageBackground()
         .navigationTitle("History")
         .navigationBarTitleDisplayMode(.inline)
         .refreshable { await model.loadTopUps() }

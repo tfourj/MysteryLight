@@ -4,6 +4,8 @@ import SwiftUI
 struct HomeView: View {
     @Environment(AppModel.self) private var model
     @State private var sheet: HomeSheet?
+    /// Set when Home is a tab: the wallet opens the Account tab, and Settings has its own tab.
+    var openAccount: (() -> Void)?
 
     enum HomeSheet: String, Identifiable {
         case locations, wallet, settings, signing
@@ -64,12 +66,15 @@ struct HomeView: View {
         .background(Color.ground)
         .sensoryFeedback(.success, trigger: connected) { _, new in new }
         .sheet(item: $sheet) { sheet in
-            switch sheet {
-            case .locations: LocationsView()
-            case .wallet: WalletView()
-            case .settings: SettingsView()
-            case .signing: SigningProblemsView(problems: model.signingProblems)
+            Group {
+                switch sheet {
+                case .locations: LocationsView()
+                case .wallet: WalletView()
+                case .settings: SettingsView()
+                case .signing: SigningProblemsView(problems: model.signingProblems)
+                }
             }
+            .environment(\.inTab, false)
         }
     }
 
@@ -78,7 +83,7 @@ struct HomeView: View {
     private var topBar: some View {
         HStack {
             Button {
-                sheet = .wallet
+                showAccount()
             } label: {
                 HStack(spacing: 6) {
                     Image(systemName: "wallet.bifold")
@@ -86,11 +91,7 @@ struct HomeView: View {
                     Text(model.balance.map { Format.myst($0) } ?? "–")
                         .font(.subheadline.weight(.medium))
                         .monospacedDigit()
-                    if model.balanceRefreshing {
-                        ProgressView()
-                            .controlSize(.mini)
-                            .tint(Color.textSecondary)
-                    }
+                        .contentTransition(.numericText())
                 }
                 .foregroundStyle(Color.textPrimary)
                 .padding(.horizontal, 14)
@@ -101,16 +102,18 @@ struct HomeView: View {
 
             Spacer()
 
-            Button {
-                sheet = .settings
-            } label: {
-                Image(systemName: "gearshape")
-                    .font(.body)
-                    .foregroundStyle(Color.textPrimary)
-                    .frame(width: 36, height: 36)
-                    .background(Color.control, in: .circle)
+            if openAccount == nil {
+                Button {
+                    sheet = .settings
+                } label: {
+                    Image(systemName: "gearshape")
+                        .font(.body)
+                        .foregroundStyle(Color.textPrimary)
+                        .frame(width: 36, height: 36)
+                        .background(Color.control, in: .circle)
+                }
+                .accessibilityLabel("Settings")
             }
-            .accessibilityLabel("Settings")
         }
         .overlay {
             Image("Mark")
@@ -122,9 +125,17 @@ struct HomeView: View {
         .padding(.top, 8)
     }
 
+    private func showAccount() {
+        if let openAccount {
+            openAccount()
+        } else {
+            sheet = .wallet
+        }
+    }
+
     private func registrationNotice(_ identity: IdentityInfo) -> some View {
         Button {
-            sheet = .wallet
+            showAccount()
         } label: {
             HStack(spacing: 10) {
                 Image(systemName: identity.isRegistering ? "clock" : "exclamationmark.circle")

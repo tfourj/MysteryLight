@@ -135,7 +135,11 @@ nonisolated final class NodeService: @unchecked Sendable {
     func balance(_ address: String, refresh: Bool) async throws -> Double {
         try await run("balance") {
             let node = try self.started()
-            return refresh ? node.refreshBalance(address) : node.balance(address)
+            guard refresh else { return node.balance(address) }
+            // Fails instead of reporting zero when the node could not fetch the balance yet.
+            var balance: Double = 0
+            try node.refreshBalance(address, ret0_: &balance)
+            return balance
         }
     }
 
