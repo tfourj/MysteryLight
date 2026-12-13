@@ -62,7 +62,8 @@ nonisolated final class NodeService: @unchecked Sendable {
     }
 
     func proposals() async throws -> [Proposal] {
-        let data = try await run("proposals") { try self.started().proposals() }
+        // Over a slow node the full list (several MB) can take well over 30 s.
+        let data = try await run("proposals", timeout: 120) { try self.started().proposals() }
         return try JSONDecoder().decode([Proposal].self, from: data)
     }
 

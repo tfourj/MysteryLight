@@ -55,6 +55,7 @@ final class AppModel {
     private enum Files {
         static let identity = "identity.json"
         static let originalLocation = "original-location.json"
+        static let proposals = "proposals.json"
         static let preferences = "preferences.json"
         static let recents = "recent-targets.json"
         static let saved = "saved-providers.json"
@@ -195,12 +196,26 @@ final class AppModel {
         _ = await (proposals, balance)
     }
 
+    /// Shows the cached list first, so Locations is filled even while a slow fetch runs.
     func loadProposals() async {
+        if proposals.isEmpty {
+            let cached = await Task.detached(priority: .userInitiated) {
+                LocalStore.load([Proposal].self, from: Files.proposals)
+            }.value
+            if let cached, proposals.isEmpty {
+                proposals = cached
+            }
+        }
+
         proposalsLoading = true
         defer { proposalsLoading = false }
         do {
-            proposals = try await node.proposals()
+            let fresh = try await node.proposals()
+            proposals = fresh
             proposalsError = nil
+            Task.detached(priority: .utility) {
+                LocalStore.save(fresh, to: Files.proposals)
+            }
         } catch {
             proposalsError = error.localizedDescription
         }
