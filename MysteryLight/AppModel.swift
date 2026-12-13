@@ -22,6 +22,8 @@ final class AppModel {
         }
     }
     private(set) var balance: Double?
+    /// True while the balance is being fetched; the last known balance stays shown meanwhile.
+    private(set) var balanceRefreshing = false
     private(set) var proposals: [Proposal] = []
     private(set) var proposalsLoading = false
     private(set) var proposalsError: String?
@@ -71,6 +73,13 @@ final class AppModel {
         static let recents = "recent-targets.json"
         static let saved = "saved-providers.json"
         static let sessions = "sessions.json"
+        static let balance = "balance.json"
+    }
+
+    /// Last balance of an identity, shown at launch until the node has fetched a new one.
+    private struct CachedBalance: Codable {
+        var address: String
+        var value: Double
     }
 
     init() {
@@ -115,6 +124,9 @@ final class AppModel {
         if let address {
             let cached = LocalStore.load(IdentityInfo.self, from: Files.identity)
             identity = cached?.address == address ? cached : nil
+            if let saved = LocalStore.load(CachedBalance.self, from: Files.balance), saved.address == address {
+                balance = saved.value
+            }
             phase = .ready
         }
 
@@ -266,9 +278,15 @@ final class AppModel {
         }
     }
 
+    /// Keeps the shown balance when the fetch fails, so a slow network never blanks it.
     func refreshBalance() async {
         guard let identity else { return }
-        balance = try? await node.balance(identity.address, refresh: true)
+        balanceRefreshing = true
+        defer { balanceRefreshing = false }
+        if let value = try? await node.balance(identity.address, refresh: true) {
+            balance = value
+            LocalStore.save(CachedBalance(address: identity.address, value: value), to: Files.balance)
+        }
         if let updated = try? await node.identity(identity.address) {
             self.identity = updated
         }
