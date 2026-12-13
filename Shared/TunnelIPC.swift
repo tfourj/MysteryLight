@@ -1,10 +1,12 @@
 import Foundation
 
 /// Keys of the options dictionary passed to `startVPNTunnel(options:)`.
+/// Without options, as on demand, the tunnel uses `SharedSettings`.
 nonisolated enum TunnelStartOption {
-    static let identityPassphrase = "identityPassphrase"
     static let providers = "providers"
     static let country = "country"
+    // Used by the phase 0 spike screen only.
+    static let identityPassphrase = "identityPassphrase"
     static let dns = "dns"
 }
 

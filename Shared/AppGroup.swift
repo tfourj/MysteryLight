@@ -12,14 +12,24 @@ nonisolated enum AppGroup {
         return url
     }
 
-    /// Keystore JSON picked in the app, imported by the tunnel node on start.
-    static var importedKeystore: URL {
-        container.appending(path: "identity/keystore.json")
+    /// Keystore read by both nodes, encrypted with `KeychainSecret.keystorePassphrase()`.
+    static var keystoreDirectory: URL {
+        container.appending(path: "keystore", directoryHint: .isDirectory)
+    }
+
+    /// Data dir of the node that runs in the app.
+    static var appNodeDirectory: URL {
+        container.appending(path: "node-app", directoryHint: .isDirectory)
     }
 
     /// Data dir of the node that runs in the tunnel extension.
     static var tunnelNodeDirectory: URL {
         container.appending(path: "node-tunnel", directoryHint: .isDirectory)
+    }
+
+    /// Keystore JSON picked on the phase 0 spike screen.
+    static var importedKeystore: URL {
+        container.appending(path: "identity/keystore.json")
     }
 
     /// Latest tunnel snapshot, written by the extension.
