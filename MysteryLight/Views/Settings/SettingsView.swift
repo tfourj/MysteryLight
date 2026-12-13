@@ -236,10 +236,13 @@ struct SettingsView: View {
         }
     }
 
+    /// "v1.0.0" for a tagged release, "v1.0.0 (abc1234)" for any other build.
     private static var version: String {
         let info = Bundle.main.infoDictionary
         let short = info?["CFBundleShortVersionString"] as? String ?? "–"
-        let build = info?["CFBundleVersion"] as? String ?? "–"
-        return "\(short) (\(build))"
+        let commit = info?["GIT_COMMIT_ID"] as? String
+        let isFinal = info?["APP_FINAL"] as? Bool ?? false
+        guard let commit, !isFinal else { return "v\(short)" }
+        return "v\(short) (\(commit))"
     }
 }
