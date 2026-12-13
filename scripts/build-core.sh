@@ -6,6 +6,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="$ROOT/Frameworks/MysteriumCore.xcframework"
 
 "$ROOT/scripts/fetch-node.sh"
+NODE_VERSION="$(sed -n 's/^NODE_VERSION="\(.*\)"$/\1/p' "$ROOT/scripts/fetch-node.sh")"
 
 cd "$ROOT/core"
 export PATH="$(go env GOPATH)/bin:$PATH"
@@ -20,7 +21,7 @@ go tool gomobile bind \
 	-target ios/arm64,iossimulator/arm64 \
 	-iosversion 18.0 \
 	-trimpath \
-	-ldflags "-s -w" \
+	-ldflags "-s -w -X github.com/mysteriumnetwork/node/metadata.Version=$NODE_VERSION" \
 	-o "$OUT" \
 	./mlcore
 

@@ -4,6 +4,7 @@ set -eu
 
 NODE_REPO="https://github.com/mysteriumnetwork/node.git"
 NODE_COMMIT="3e0ce86a4a0f73275730d149507d56107269c577"
+NODE_VERSION="1.41.1"
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 DEST="$ROOT/core/.node"
