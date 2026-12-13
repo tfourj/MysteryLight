@@ -69,6 +69,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         workQueue.async { [self] in
             stopNode()
             update { $0.phase = "Stopped" }
+            writeSnapshot()
             memoryTimer?.cancel()
             memoryTimer = nil
             completionHandler()
