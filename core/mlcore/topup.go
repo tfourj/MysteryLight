@@ -27,6 +27,7 @@ type TopUpOrder struct {
 	PayAmount   string `json:"pay_amount"`
 	PayCurrency string `json:"pay_currency"`
 	OrderTotal  string `json:"order_total"`
+	Currency    string `json:"currency"`
 	PaymentURL  string `json:"payment_url"`
 }
 
@@ -117,6 +118,7 @@ func newTopUpOrder(o pilvytis.GatewayOrderResponse) TopUpOrder {
 		PayAmount:   o.PayAmount,
 		PayCurrency: o.PayCurrency,
 		OrderTotal:  o.OrderTotal,
+		Currency:    o.Currency,
 		PaymentURL:  url,
 	}
 }
