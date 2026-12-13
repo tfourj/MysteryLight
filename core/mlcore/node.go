@@ -5,6 +5,7 @@ package mlcore
 import (
 	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 	"time"
@@ -110,6 +111,13 @@ func NewNode(dataDir string, opts *Options, tunnel TunnelSetup) (*Node, error) {
 		config.Current.SetDefault(config.FlagDVPNMode.Name, true)
 	}
 
+	// Node log files from before SetLogCallback.
+	if old, err := filepath.Glob(filepath.Join(nodeDir, "mysterium-node*")); err == nil {
+		for _, file := range old {
+			_ = os.Remove(file)
+		}
+	}
+
 	logLevel, err := zerolog.ParseLevel(strings.ToLower(opts.LogLevel))
 	if err != nil {
 		logLevel = zerolog.InfoLevel
@@ -118,9 +126,9 @@ func NewNode(dataDir string, opts *Options, tunnel TunnelSetup) (*Node, error) {
 	nodeOptions := node.Options{
 		Mobile:   true,
 		Consumer: true,
+		// No file path: logs go to the SetLogCallback logger, which the node then keeps.
 		LogOptions: logconfig.LogOptions{
 			LogLevel: logLevel,
-			Filepath: filepath.Join(nodeDir, "mysterium-node"),
 		},
 		Directories: node.OptionsDirectory{
 			Data:     nodeDir,
