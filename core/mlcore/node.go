@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/rs/zerolog"
@@ -28,6 +29,7 @@ import (
 	"github.com/mysteriumnetwork/node/services/wireguard"
 	wireguard_connection "github.com/mysteriumnetwork/node/services/wireguard/connection"
 	"github.com/mysteriumnetwork/node/session/pingpong"
+	pingpongEvent "github.com/mysteriumnetwork/node/session/pingpong/event"
 	paymentClient "github.com/mysteriumnetwork/payments/client"
 	"github.com/mysteriumnetwork/payments/crypto"
 	"github.com/mysteriumnetwork/payments/units"
@@ -349,14 +351,32 @@ func (n *Node) OnStatus(cb StatusCallback) {
 	})
 }
 
-// OnStatistics registers a statistics callback.
+// OnStatistics registers a statistics callback. Spent is the session's total from its last paid
+// invoice, tracked here from the invoice events: the state keeper's copy can come from another
+// connection entry and stay at zero.
 func (n *Node) OnStatistics(cb StatisticsCallback) {
-	_ = n.eventBus.SubscribeAsync(connectionstate.AppTopicConnectionStatistics, func(e connectionstate.AppEventConnectionStatistics) {
-		var spent float64
-		if total := n.stateKeeper.GetConnection("").Invoice.AgreementTotal; total != nil {
-			spent = units.BigIntWeiToFloatEth(total)
+	var (
+		lock         sync.Mutex
+		spentSession string
+		spent        float64
+	)
+	_ = n.eventBus.SubscribeAsync(pingpongEvent.AppTopicInvoicePaid, func(e pingpongEvent.AppEventInvoicePaid) {
+		if e.Invoice.AgreementTotal == nil {
+			return
 		}
-		cb.OnStatistics(int64(e.SessionInfo.Duration().Seconds()), int64(e.Stats.BytesReceived), int64(e.Stats.BytesSent), spent)
+		lock.Lock()
+		spentSession = e.SessionID
+		spent = units.BigIntWeiToFloatEth(e.Invoice.AgreementTotal)
+		lock.Unlock()
+	})
+	_ = n.eventBus.SubscribeAsync(connectionstate.AppTopicConnectionStatistics, func(e connectionstate.AppEventConnectionStatistics) {
+		lock.Lock()
+		var total float64
+		if spentSession == string(e.SessionInfo.SessionID) {
+			total = spent
+		}
+		lock.Unlock()
+		cb.OnStatistics(int64(e.SessionInfo.Duration().Seconds()), int64(e.Stats.BytesReceived), int64(e.Stats.BytesSent), total)
 	})
 }
 
