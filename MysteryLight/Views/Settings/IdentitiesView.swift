@@ -16,7 +16,7 @@ struct IdentitiesView: View {
             VStack(spacing: 24) {
                 VStack(spacing: 8) {
                     RowGroup {
-                        ForEach(model.identities, id: \.self) { address in
+                        ForEach(addresses, id: \.self) { address in
                             identityRow(address)
                         }
                     }
@@ -76,6 +76,12 @@ struct IdentitiesView: View {
     }
 
     // MARK: Rows
+
+    /// The current identity alone until the node is up and lists them all.
+    private var addresses: [String] {
+        if !model.identities.isEmpty { return model.identities }
+        return model.identity.map { [$0.address] } ?? []
+    }
 
     private func identityRow(_ address: String) -> some View {
         let current = address == model.identity?.address
