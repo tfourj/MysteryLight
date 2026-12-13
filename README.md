@@ -24,7 +24,7 @@ iOS client for the [Mysterium Network](https://mysterium.network) dVPN, running 
 - Shows your original and new IP, with an option to blur them
 - Kill switch, connect on demand, custom DNS and price limits
 - SOCKS5 and HTTP proxy at `172.20.10.1:1080` for devices on your Personal Hotspot, since iOS does not send hotspot traffic through a VPN
-- Wallet with balance, PayPal, card or MYST top up and session history
+- Wallet with balance, session history and top up by PayPal, card, crypto or MYST
 - Console with app and tunnel logs that can be exported
 
 > [!NOTE]
