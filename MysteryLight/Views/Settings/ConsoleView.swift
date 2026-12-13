@@ -1,6 +1,5 @@
-import CoreTransferable
 import SwiftUI
-import UniformTypeIdentifiers
+import UIKit
 
 /// Logs of the app, the tunnel and both nodes, newest at the bottom.
 struct ConsoleView: View {
@@ -14,6 +13,8 @@ struct ConsoleView: View {
     @State private var source = Source.all
     @State private var errorsOnly = false
     @State private var confirmingClear = false
+    @State private var exportedFile: ExportedFile?
+    @State private var exportError: String?
 
     private var visible: [LogEntry] {
         entries.filter { entry in
@@ -39,7 +40,9 @@ struct ConsoleView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
-                ShareLink(item: LogExport(), preview: SharePreview("MysteryLight logs")) {
+                Button {
+                    Task { await export() }
+                } label: {
                     Image(systemName: "square.and.arrow.up")
                 }
                 .accessibilityLabel("Export logs")
@@ -50,6 +53,15 @@ struct ConsoleView: View {
                 }
                 .accessibilityLabel("Clear logs")
             }
+        }
+        .sheet(item: $exportedFile) { file in
+            ActivityView(items: [file.url])
+                .presentationDetents([.medium, .large])
+        }
+        .alert("Could not export logs", isPresented: .constant(exportError != nil)) {
+            Button("OK") { exportError = nil }
+        } message: {
+            Text(exportError ?? "")
         }
         .confirmationDialog("Clear all logs?", isPresented: $confirmingClear, titleVisibility: .visible) {
             Button("Clear logs", role: .destructive) {
@@ -109,6 +121,15 @@ struct ConsoleView: View {
         }
     }
 
+    private func export() async {
+        do {
+            let url = try await Task.detached(priority: .userInitiated) { try AppLog.exportFile() }.value
+            exportedFile = ExportedFile(url: url)
+        } catch {
+            exportError = error.localizedDescription
+        }
+    }
+
     private func reload() async {
         let loaded = await Task.detached(priority: .utility) { AppLog.entries() }.value
         if loaded != entries {
@@ -143,11 +164,18 @@ private struct LogRow: View {
     }
 }
 
-/// All logs as one text file, written when the share sheet asks for it.
-nonisolated struct LogExport: Transferable {
-    static var transferRepresentation: some TransferRepresentation {
-        FileRepresentation(exportedContentType: .plainText) { _ in
-            SentTransferredFile(try AppLog.exportFile())
-        }
+private struct ExportedFile: Identifiable {
+    var url: URL
+    var id: URL { url }
+}
+
+/// The system share sheet.
+private struct ActivityView: UIViewControllerRepresentable {
+    var items: [Any]
+
+    func makeUIViewController(context: Context) -> UIActivityViewController {
+        UIActivityViewController(activityItems: items, applicationActivities: nil)
     }
+
+    func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
 }
