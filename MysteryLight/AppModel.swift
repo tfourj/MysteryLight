@@ -188,10 +188,17 @@ final class AppModel {
     }
 
     /// Creates a top-up order. Taxes follow the country of the original IP, not the VPN's.
-    func createTopUp(method: TopUpMethod, amountUSD: Double) async throws -> TopUpOrder {
+    func createTopUp(method: TopUpMethod, amountUSD: Double, payCurrency: String = "USD") async throws -> TopUpOrder {
         guard let identity else { throw NodeError.message("No identity") }
         do {
-            return try await node.createTopUp(identity.address, method: method, amountUSD: amountUSD, country: originalLocation?.country ?? "")
+            let country = originalLocation?.country ?? ""
+            return try await node.createTopUp(
+                identity.address,
+                method: method,
+                amountUSD: amountUSD,
+                payCurrency: payCurrency,
+                country: country
+            )
         } catch {
             throw NodeError.from(error)
         }

@@ -134,11 +134,17 @@ nonisolated final class NodeService: @unchecked Sendable {
         return try JSONDecoder().decode([TopUpGateway].self, from: data)
     }
 
-    /// Creates an order for `amountUSD` paid in USD. An empty `country` uses the node's original location.
-    func createTopUp(_ address: String, method: TopUpMethod, amountUSD: Double, country: String) async throws -> TopUpOrder {
+    /// Creates an order for `amountUSD` paid in `payCurrency`. An empty `country` uses the node's original location.
+    func createTopUp(
+        _ address: String,
+        method: TopUpMethod,
+        amountUSD: Double,
+        payCurrency: String,
+        country: String
+    ) async throws -> TopUpOrder {
         let amount = String(format: "%.2f", locale: Locale(identifier: "en_US_POSIX"), amountUSD)
         let data = try await run("createTopUp") {
-            try self.started().createTopUp(address, gateway: method.rawValue, amountUSD: amount, payCurrency: "USD", country: country)
+            try self.started().createTopUp(address, gateway: method.rawValue, amountUSD: amount, payCurrency: payCurrency, country: country)
         }
         return try JSONDecoder().decode(TopUpOrder.self, from: data)
     }
