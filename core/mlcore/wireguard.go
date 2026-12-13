@@ -172,7 +172,7 @@ func (w *tunnelDevice) Start(privateKey string, config wireguard.ServiceConfig, 
 		return fmt.Errorf("could not configure tunnel: %w", err)
 	}
 
-	tunDevice, err := openTunDevice(tunnelMTU)
+	tunDevice, err := openTunDevice()
 	if err != nil {
 		return fmt.Errorf("could not open tun device: %w", err)
 	}

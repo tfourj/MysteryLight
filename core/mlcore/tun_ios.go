@@ -19,7 +19,8 @@ const (
 
 // openTunDevice finds the utun socket that NetworkExtension opened for this provider,
 // the same way WireGuardKit does, and wraps a duplicate of it.
-func openTunDevice(mtu int) (tun.Device, error) {
+// The MTU comes from the tunnel network settings: the sandbox does not allow setting it here.
+func openTunDevice() (tun.Device, error) {
 	fd, err := findTunFD()
 	if err != nil {
 		return nil, err
@@ -34,7 +35,7 @@ func openTunDevice(mtu int) (tun.Device, error) {
 		return nil, fmt.Errorf("could not set utun fd non-blocking: %w", err)
 	}
 
-	return tun.CreateTUNFromFile(os.NewFile(uintptr(dup), "/dev/tun"), mtu)
+	return tun.CreateTUNFromFile(os.NewFile(uintptr(dup), "/dev/tun"), 0)
 }
 
 func findTunFD() (int, error) {
