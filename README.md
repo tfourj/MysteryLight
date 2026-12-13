@@ -1,0 +1,44 @@
+<div align="center">
+
+<img src=".github/assets/icon.png" alt="MysteryLight Icon" width="160">
+
+# MysteryLight
+
+iOS client for the [Mysterium Network](https://mysterium.network) dVPN, running the Mysterium node on device over WireGuard.
+
+</div>
+
+## What It Does
+
+- Connects to Mysterium nodes from iPhone through a Packet Tunnel extension
+- Imports an existing identity from a keystore file, or creates a new one
+- Filters nodes by country, city or node ID, and by residential or hosting IPs
+- Shows your original and new IP, with an option to blur them
+- Kill switch, connect on demand, custom DNS and price limits
+- Wallet with balance, top up address and session history
+- Console with app and tunnel logs that can be exported
+
+> [!NOTE]
+> MysteryLight is a personal project and is not published on the App Store. It was built with heavy AI assistance and is tested on my own devices, so expect bugs.
+
+## Building
+
+Requirements: Xcode, Go and an Apple developer account with the Network Extension capability.
+
+1. Build the Mysterium core framework:
+
+   ```bash
+   ./scripts/build-core.sh
+   ```
+
+   This fetches the pinned Mysterium node source, applies `core/patches` and builds `Frameworks/MysteriumCore.xcframework`.
+
+2. Open `MysteryLight.xcodeproj`, set your team and bundle IDs for the app and the `MysteryLightTunnel` extension, and update the App Group and keychain group in `Config/` to match.
+
+3. Build and run on a device.
+
+## Credits & Acknowledgments
+
+- [`mysteriumnetwork/node`](https://github.com/mysteriumnetwork/node)
+- [`wireguard-go`](https://git.zx2c4.com/wireguard-go)
+- [`gomobile`](https://github.com/golang/mobile)
