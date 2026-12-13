@@ -129,7 +129,7 @@ final class AppModel {
             let cached = LocalStore.load(IdentityInfo.self, from: Files.identity)
             identity = cached?.address == address ? cached : nil
             balance = cachedBalances[address]
-            // The spinner shows from launch: a fresh balance needs the node, which takes a while to start.
+            // The wallet spinner shows from launch: a fresh balance needs the node, which takes a while to start.
             balanceRefreshing = true
             phase = .ready
         }
