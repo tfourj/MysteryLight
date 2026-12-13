@@ -123,6 +123,21 @@ struct SettingsView: View {
                         }
                     }
                 }
+                NavigationLink {
+                    ConsoleView()
+                } label: {
+                    HStack {
+                        Text("Console")
+                            .foregroundStyle(Color.textPrimary)
+                        Spacer()
+                        Image(systemName: "chevron.right")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(Color.textTertiary)
+                    }
+                    .padding(.horizontal, 14)
+                    .frame(minHeight: 46)
+                    .contentShape(.rect)
+                }
                 ValueRow(label: "Version", value: Self.version)
                 Button {
                     confirmingReset = true
