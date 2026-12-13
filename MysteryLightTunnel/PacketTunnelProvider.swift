@@ -17,11 +17,13 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
     private static let goGCPercent = 50
 
     override func startTunnel(options: [String: NSObject]?, completionHandler: @escaping (Error?) -> Void) {
-        let passphrase = options?[TunnelStartOption.identityPassphrase] as? String ?? ""
+        // Options come from the app. On demand starts have none, so fall back to the last target.
+        let target = SharedSettings.lastTarget
         let request = MlcoreConnectRequest()
-        request.providers = options?[TunnelStartOption.providers] as? String ?? ""
-        request.country = options?[TunnelStartOption.country] as? String ?? ""
-        request.dnsOption = options?[TunnelStartOption.dns] as? String ?? "auto"
+        request.providers = options?[TunnelStartOption.providers] as? String
+            ?? target?.providerIDs.joined(separator: ",") ?? ""
+        request.country = options?[TunnelStartOption.country] as? String ?? target?.country ?? ""
+        request.dnsOption = SharedSettings.dnsOption
 
         startMemoryTimer()
         update { $0 = TunnelSnapshot(phase: "Starting node") }
@@ -30,7 +32,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
             do {
                 let node = try startNode()
                 update { $0.phase = "Unlocking identity" }
-                let address = try unlockIdentity(node: node, passphrase: passphrase)
+                let address = try unlockIdentity(node: node)
                 request.identityAddress = address
                 update {
                     $0.identity = address
@@ -92,6 +94,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
 
         let options = MlcoreNewOptions()
+        options?.keystoreDir = AppGroup.keystoreDirectory.path
         var error: NSError?
         guard let node = MlcoreNewNode(directory.path, options, TunnelSettingsBuilder(provider: self), &error) else {
             throw error ?? Self.error("Could not start node")
@@ -113,18 +116,11 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         return node
     }
 
-    private func unlockIdentity(node: MlcoreNode, passphrase: String) throws -> String {
-        let keystoreURL = AppGroup.importedKeystore
-        guard let keystore = try? Data(contentsOf: keystoreURL) else {
-            throw Self.error("No identity imported. Pick a keystore file in the app first.")
+    private func unlockIdentity(node: MlcoreNode) throws -> String {
+        guard let address = SharedSettings.identityAddress else {
+            throw Self.error("No identity. Create or import one in the app first.")
         }
-
-        // Phase 0 keeps the node keystore unencrypted, as Mysterium Dark does.
-        var error: NSError?
-        let address = node.importIdentity(keystore, passphrase: passphrase, newPassphrase: "", error: &error)
-        if let error { throw error }
-
-        _ = try node.useIdentity(address, passphrase: "")
+        _ = try node.useIdentity(address, passphrase: try KeychainSecret.keystorePassphrase())
         return address
     }
 
