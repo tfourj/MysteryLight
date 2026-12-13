@@ -1,0 +1,39 @@
+name: Update AltStore source
+
+# Rewrites altstore.json on main from the GitHub releases whenever one is published, edited or deleted.
+on:
+  release:
+    types: [published, edited, deleted]
+  workflow_dispatch:
+
+concurrency: altstore-source
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+    - name: Checkout main
+      uses: actions/checkout@v4
+      with:
+        ref: main
+
+    - name: Write altstore.json
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: python3 scripts/altstore-source.py
+
+    - name: Commit altstore.json
+      run: |
+        if git diff --quiet -- altstore.json && git ls-files --error-unmatch altstore.json >/dev/null 2>&1; then
+          echo "altstore.json is up to date"
+          exit 0
+        fi
+        git config user.name "github-actions[bot]"
+        git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+        git add altstore.json
+        git commit -m "update altstore source"
+        git pull --rebase origin main
+        git push origin main
