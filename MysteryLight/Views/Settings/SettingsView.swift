@@ -16,6 +16,7 @@ struct SettingsView: View {
             ScrollView {
                 VStack(spacing: 24) {
                     identity
+                    privacy($model)
                     connection($model)
                     priceLimits($model)
                     advanced
@@ -68,6 +69,15 @@ struct SettingsView: View {
                 if let exportError {
                     errorText(exportError)
                 }
+            }
+        }
+    }
+
+    private func privacy(_ model: Bindable<AppModel>) -> some View {
+        VStack(spacing: 8) {
+            SectionLabel("Privacy")
+            RowGroup {
+                toggleRow("Hide IP addresses", isOn: model.preferences.hideIPs)
             }
         }
     }

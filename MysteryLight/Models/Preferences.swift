@@ -9,6 +9,7 @@ nonisolated struct Preferences: Codable, Equatable, Sendable {
     var allowLAN = true
     var dns = DNSOption.auto
     var nodeType = NodeType.any
+    var hideIPs = false
 
     init() {}
 
@@ -23,6 +24,7 @@ nonisolated struct Preferences: Codable, Equatable, Sendable {
         allowLAN = try c.decodeIfPresent(Bool.self, forKey: .allowLAN) ?? defaults.allowLAN
         dns = (try? c.decodeIfPresent(DNSOption.self, forKey: .dns)) ?? defaults.dns
         nodeType = (try? c.decodeIfPresent(NodeType.self, forKey: .nodeType)) ?? defaults.nodeType
+        hideIPs = try c.decodeIfPresent(Bool.self, forKey: .hideIPs) ?? defaults.hideIPs
     }
 
     /// Whether the change has to be saved to the VPN configuration.
