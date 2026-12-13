@@ -2,3 +2,4 @@ core/.node/
 Frameworks/
 xcuserdata/
 .DS_Store
+build/
