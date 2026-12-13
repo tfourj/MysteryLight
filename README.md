@@ -15,6 +15,7 @@ iOS client for the [Mysterium Network](https://mysterium.network) dVPN, running 
 - Filters nodes by country, city or node ID, and by residential or hosting IPs
 - Shows your original and new IP, with an option to blur them
 - Kill switch, connect on demand, custom DNS and price limits
+- SOCKS5 and HTTP proxy at `172.20.10.1:1080` for devices on your Personal Hotspot, since iOS does not send hotspot traffic through a VPN
 - Wallet with balance, top up address and session history
 - Console with app and tunnel logs that can be exported
 
