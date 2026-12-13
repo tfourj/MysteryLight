@@ -139,8 +139,13 @@ final class TunnelController {
     }
 
     private func fail(_ error: Error) {
-        errorMessage = error.localizedDescription
-        AppLog.app.error("VPN: \(errorMessage)", category: "vpn")
+        AppLog.app.error("VPN: \(error.localizedDescription)", category: "vpn")
+        let nsError = error as NSError
+        let refused = (nsError.domain == NEVPNErrorDomain && nsError.code == NEVPNError.configurationReadWriteFailed.rawValue)
+            || nsError.domain == "NEConfigurationErrorDomain"
+        errorMessage = refused
+            ? "iOS did not save the VPN configuration. If you allowed it, this build is probably missing the Network Extension entitlement."
+            : error.localizedDescription
     }
 
     private func setStatus(_ newStatus: NEVPNStatus) {
