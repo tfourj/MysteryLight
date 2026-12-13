@@ -107,6 +107,13 @@ struct HomeView: View {
             }
             .accessibilityLabel("Settings")
         }
+        .overlay {
+            Image("Mark")
+                .resizable()
+                .scaledToFit()
+                .frame(width: 30, height: 30)
+                .accessibilityHidden(true)
+        }
         .padding(.top, 8)
     }
 
