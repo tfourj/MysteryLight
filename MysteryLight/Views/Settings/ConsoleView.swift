@@ -36,7 +36,7 @@ struct ConsoleView: View {
             Divider().overlay(Color.line)
             logList
         }
-        .background(Color.sheet)
+        .pageBackground()
         .navigationTitle("Console")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {

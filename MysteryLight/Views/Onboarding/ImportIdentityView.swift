@@ -4,6 +4,7 @@ import UniformTypeIdentifiers
 struct ImportIdentityView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.inTab) private var inTab
     /// Opened from the identities screen rather than onboarding: Done goes back there.
     var adding = false
 
@@ -144,7 +145,7 @@ struct ImportIdentityView: View {
     }
 
     private var background: Color {
-        adding ? Color.sheet : Color.ground
+        adding && !inTab ? Color.sheet : Color.ground
     }
 
     // MARK: Actions

@@ -45,7 +45,7 @@ struct IdentitiesView: View {
             .padding(.horizontal, 16)
             .padding(.vertical, 12)
         }
-        .background(Color.sheet)
+        .pageBackground()
         .navigationTitle("Identities")
         .navigationBarTitleDisplayMode(.inline)
         .task { await model.loadIdentities() }

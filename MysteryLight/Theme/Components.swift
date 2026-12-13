@@ -132,22 +132,46 @@ struct ValueRow: View {
     }
 }
 
+extension EnvironmentValues {
+    /// Whether views are shown as a tab's page rather than in a sheet.
+    @Entry var inTab = false
+}
+
+extension View {
+    /// The page color: the darker ground in a tab, like Home, and the sheet color in a sheet.
+    func pageBackground() -> some View {
+        modifier(PageBackground())
+    }
+}
+
+private struct PageBackground: ViewModifier {
+    @Environment(\.inTab) private var inTab
+
+    func body(content: Content) -> some View {
+        content.background(inTab ? Color.ground : Color.sheet)
+    }
+}
+
 /// Sheet chrome: dark background, drag indicator and a title bar with a Done button.
+/// In a tab the page has no title or Done button.
 struct SheetScaffold<Content: View>: View {
     var title: String?
     @ViewBuilder var content: Content
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.inTab) private var inTab
 
     var body: some View {
         NavigationStack {
             content
                 .scrollContentBackground(.hidden)
-                .background(Color.sheet)
-                .navigationTitle(title ?? "")
+                .pageBackground()
+                .navigationTitle(inTab ? "" : title ?? "")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button("Done") { dismiss() }
+                    if !inTab {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("Done") { dismiss() }
+                        }
                     }
                 }
         }
