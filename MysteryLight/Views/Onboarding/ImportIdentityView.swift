@@ -10,12 +10,14 @@ struct ImportIdentityView: View {
     private enum Source: String, CaseIterable {
         case keystore = "Keystore file"
         case privateKey = "Private key"
+        case code = "QR code"
     }
 
     @State private var source = Source.keystore
     @State private var keystore: (name: String, data: Data)?
     @State private var passphrase = ""
     @State private var privateKey = ""
+    @State private var scanned: IdentityTransfer?
     @State private var pickingFile = false
     @State private var importing = false
     @State private var error: String?
@@ -86,6 +88,16 @@ struct ImportIdentityView: View {
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
             }
+        case .code:
+            QRScannerView { scan($0) }
+                .overlay {
+                    if importing {
+                        ProgressView()
+                            .tint(Color.textPrimary)
+                            .padding(16)
+                            .background(.ultraThinMaterial, in: .rect(cornerRadius: 12))
+                    }
+                }
         }
 
         if let error {
@@ -115,7 +127,7 @@ struct ImportIdentityView: View {
                 }
             }
             .buttonStyle(PrimaryButtonStyle())
-        } else {
+        } else if source != .code {
             Button {
                 Task { await runImport() }
             } label: {
@@ -141,7 +153,19 @@ struct ImportIdentityView: View {
         switch source {
         case .keystore: keystore != nil
         case .privateKey: privateKey.trimmingCharacters(in: .whitespaces).count >= 64
+        case .code: scanned != nil
         }
+    }
+
+    /// A MysteryLight code imports right away; any other QR code shows an error.
+    private func scan(_ text: String) {
+        guard !importing else { return }
+        guard let transfer = IdentityTransfer(code: text) else {
+            error = "This is not a MysteryLight identity code."
+            return
+        }
+        scanned = transfer
+        Task { await runImport() }
     }
 
     private func load(_ result: Result<URL, Error>) {
@@ -166,9 +190,13 @@ struct ImportIdentityView: View {
                 try await model.importKeystore(keystore.data, passphrase: passphrase)
             case .privateKey:
                 try await model.importPrivateKey(privateKey)
+            case .code:
+                guard let scanned else { return }
+                try await model.importTransfer(scanned)
             }
             passphrase = ""
             privateKey = ""
+            scanned = nil
             imported = true
         } catch {
             self.error = error.localizedDescription
