@@ -12,6 +12,7 @@ nonisolated struct Preferences: Codable, Equatable, Sendable {
     var nodeType = NodeType.any
     var hideIPs = false
     var hotspotProxy = false
+    var locationSort = LocationSort.name
 
     init() {}
 
@@ -28,6 +29,7 @@ nonisolated struct Preferences: Codable, Equatable, Sendable {
         nodeType = (try? c.decodeIfPresent(NodeType.self, forKey: .nodeType)) ?? defaults.nodeType
         hideIPs = try c.decodeIfPresent(Bool.self, forKey: .hideIPs) ?? defaults.hideIPs
         hotspotProxy = try c.decodeIfPresent(Bool.self, forKey: .hotspotProxy) ?? defaults.hotspotProxy
+        locationSort = (try? c.decodeIfPresent(LocationSort.self, forKey: .locationSort)) ?? defaults.locationSort
     }
 
     /// Whether the change has to be saved to the VPN configuration.
@@ -44,6 +46,20 @@ nonisolated enum DNSOption: String, Codable, CaseIterable, Sendable {
         case .auto: "Auto"
         case .provider: "Node"
         case .system: "System"
+        }
+    }
+}
+
+/// Order of countries and nodes in Locations.
+nonisolated enum LocationSort: String, Codable, CaseIterable, Sendable {
+    case name, price, quality, nodes
+
+    var label: String {
+        switch self {
+        case .name: "Name"
+        case .price: "Lowest price"
+        case .quality: "Best quality"
+        case .nodes: "Most nodes"
         }
     }
 }
