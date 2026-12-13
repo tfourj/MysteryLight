@@ -7,7 +7,6 @@ struct WalletView: View {
     @State private var fee: Double?
     @State private var registering = false
     @State private var registerError: String?
-    @State private var copied = false
 
     var body: some View {
         SheetScaffold(title: "Wallet") {
@@ -18,7 +17,7 @@ struct WalletView: View {
                         registration(identity)
                     }
                     if let identity = model.identity {
-                        topUp(identity)
+                        TopUpSection(identity: identity)
                     }
                     sessions
                 }
@@ -87,54 +86,6 @@ struct WalletView: View {
     private var canRegister: Bool {
         guard let fee, let balance = model.balance else { return false }
         return balance >= fee
-    }
-
-    private func topUp(_ identity: IdentityInfo) -> some View {
-        VStack(spacing: 8) {
-            SectionLabel("Top up")
-            VStack(spacing: 16) {
-                if let qr = QRCode.image(identity.channelAddress) {
-                    Image(uiImage: qr)
-                        .interpolation(.none)
-                        .resizable()
-                        .frame(width: 168, height: 168)
-                        .padding(12)
-                        .background(Color.white, in: .rect(cornerRadius: 14))
-                        .accessibilityLabel("Top-up address QR code")
-                }
-                Button {
-                    UIPasteboard.general.string = identity.channelAddress
-                    copied = true
-                    Task {
-                        try? await Task.sleep(for: .seconds(1.5))
-                        copied = false
-                    }
-                } label: {
-                    HStack(spacing: 8) {
-                        Text(identity.channelAddress)
-                            .font(.footnote.monospaced())
-                            .foregroundStyle(Color.textPrimary)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.6)
-                        Spacer(minLength: 4)
-                        Image(systemName: copied ? "checkmark" : "doc.on.doc")
-                            .font(.footnote)
-                            .foregroundStyle(Color.textSecondary)
-                    }
-                    .padding(12)
-                    .background(Color.control, in: .rect(cornerRadius: 12))
-                }
-                .sensoryFeedback(.success, trigger: copied) { _, new in new }
-            }
-            .padding(16)
-            .frame(maxWidth: .infinity)
-            .background(Color.row, in: .rect(cornerRadius: 14))
-
-            RowGroup {
-                ValueRow(label: "Token", value: "MYST")
-                ValueRow(label: "Network", value: "Polygon")
-            }
-        }
     }
 
     @ViewBuilder
