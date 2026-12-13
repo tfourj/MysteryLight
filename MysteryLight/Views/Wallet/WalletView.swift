@@ -7,6 +7,8 @@ struct WalletView: View {
     @State private var fee: Double?
     @State private var registering = false
     @State private var registerError: String?
+    /// The Account tab also shows the identity, which is in Settings otherwise.
+    var showsIdentity = false
 
     var body: some View {
         SheetScaffold(title: "Wallet") {
@@ -23,6 +25,9 @@ struct WalletView: View {
                         registration(identity)
                     }
                     history
+                    if showsIdentity {
+                        IdentitySection(showsRegistration: model.identity?.isRegistered != false)
+                    }
                 }
                 .padding(.horizontal, 16)
                 .padding(.bottom, 24)

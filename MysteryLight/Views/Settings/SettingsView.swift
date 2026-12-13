@@ -2,6 +2,7 @@ import SwiftUI
 
 struct SettingsView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.inTab) private var inTab
     @State private var confirmingReset = false
 
     var body: some View {
@@ -10,12 +11,14 @@ struct SettingsView: View {
         SheetScaffold(title: "Settings") {
             ScrollView {
                 VStack(spacing: 24) {
-                    IdentitySection()
+                    if !inTab {
+                        IdentitySection()
+                    }
                     privacy($model)
                     connection($model)
                     priceLimits($model)
                     tunnelMemory
-                    advanced
+                    advanced($model)
                 }
                 .padding(.horizontal, 16)
                 .padding(.bottom, 24)
@@ -103,24 +106,27 @@ struct SettingsView: View {
         }
     }
 
-    private var advanced: some View {
+    private func advanced(_ model: Bindable<AppModel>) -> some View {
         VStack(spacing: 8) {
             SectionLabel("Advanced")
             RowGroup {
-                NavigationLink {
-                    ConsoleView()
-                } label: {
-                    HStack {
-                        Text("Console")
-                            .foregroundStyle(Color.textPrimary)
-                        Spacer()
-                        Image(systemName: "chevron.right")
-                            .font(.footnote.weight(.semibold))
-                            .foregroundStyle(Color.textTertiary)
+                toggleRow("Tab bar", isOn: model.preferences.tabBar)
+                if !inTab {
+                    NavigationLink {
+                        ConsoleView()
+                    } label: {
+                        HStack {
+                            Text("Console")
+                                .foregroundStyle(Color.textPrimary)
+                            Spacer()
+                            Image(systemName: "chevron.right")
+                                .font(.footnote.weight(.semibold))
+                                .foregroundStyle(Color.textTertiary)
+                        }
+                        .padding(.horizontal, 14)
+                        .frame(minHeight: 46)
+                        .contentShape(.rect)
                     }
-                    .padding(.horizontal, 14)
-                    .frame(minHeight: 46)
-                    .contentShape(.rect)
                 }
                 ValueRow(label: "Version", value: Self.version)
                 ValueRow(label: "Node version", value: NodeService.nodeVersion)

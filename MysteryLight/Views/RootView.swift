@@ -18,7 +18,11 @@ struct RootView: View {
             case .onboarding:
                 WelcomeView()
             case .ready:
-                HomeView()
+                if model.preferences.tabBar {
+                    MainTabView()
+                } else {
+                    HomeView()
+                }
             }
         }
         .animation(.default, value: model.phase)

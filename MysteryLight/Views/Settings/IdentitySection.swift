@@ -9,12 +9,15 @@ struct IdentitySection: View {
     @State private var exportedFile: URL?
     @State private var exportError: String?
     @State private var showingTransfer = false
+    /// Off where the page already shows the registration.
+    var showsRegistration = true
 
     var body: some View {
         identity
             .task { await model.loadIdentities() }
             .sheet(isPresented: $showingTransfer) {
                 TransferCodeView()
+                    .environment(\.inTab, false)
             }
             .alert("Export keystore", isPresented: $askingExportPassphrase) {
                 SecureField("New passphrase", text: $exportPassphrase)
@@ -34,7 +37,9 @@ struct IdentitySection: View {
                     } label: {
                         ValueRow(label: "Address", value: identity.address, monospaced: true)
                     }
-                    ValueRow(label: "Registration", value: RegistrationLabel.text(identity))
+                    if showsRegistration {
+                        ValueRow(label: "Registration", value: RegistrationLabel.text(identity))
+                    }
                     NavigationLink {
                         IdentitiesView()
                     } label: {
