@@ -4,6 +4,7 @@ struct SettingsView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.inTab) private var inTab
     @State private var confirmingReset = false
+    @State private var nodeOutdated: Bool?
 
     var body: some View {
         @Bindable var model = model
@@ -24,6 +25,9 @@ struct SettingsView: View {
                 .padding(.bottom, 24)
             }
             .scrollDismissesKeyboard(.interactively)
+        }
+        .task {
+            nodeOutdated = await NodeReleaseService.isOutdated(NodeService.nodeVersion)
         }
         .confirmationDialog("Reset MysteryLight?", isPresented: $confirmingReset, titleVisibility: .visible) {
             Button("Delete identity and data", role: .destructive) {
@@ -129,7 +133,7 @@ struct SettingsView: View {
                     }
                 }
                 ValueRow(label: "Version", value: Self.version)
-                ValueRow(label: "Node version", value: NodeService.nodeVersion)
+                ValueRow(label: "Node version", value: nodeVersion)
                 Button {
                     confirmingReset = true
                 } label: {
@@ -187,6 +191,12 @@ struct SettingsView: View {
         .padding(.horizontal, 14)
         .frame(minHeight: 46)
         .contentShape(.rect)
+    }
+
+    /// "1.0.0 (latest)" or "1.0.0 (outdated)", or only the version until the newest release is known.
+    private var nodeVersion: String {
+        guard let nodeOutdated else { return NodeService.nodeVersion }
+        return "\(NodeService.nodeVersion) (\(nodeOutdated ? "outdated" : "latest"))"
     }
 
     /// "v1.0.0" for a tagged release, "v1.0.0 (abc1234)" for any other build.

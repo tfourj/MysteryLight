@@ -157,12 +157,12 @@ require (
 	github.com/mysteriumnetwork/EventBus v0.0.0-20220415063055-d22cb121672c // indirect
 	github.com/mysteriumnetwork/feedback v1.3.2 // indirect
 	github.com/mysteriumnetwork/go-ci v0.0.0-20220711082519-1245471bae0d // indirect
-	github.com/mysteriumnetwork/go-dvpn-web/v3 v3.1.1 // indirect
+	github.com/mysteriumnetwork/go-dvpn-web/v3 v3.1.2 // indirect
 	github.com/mysteriumnetwork/go-openvpn v0.0.23 // indirect
 	github.com/mysteriumnetwork/go-rest v0.3.1 // indirect
 	github.com/mysteriumnetwork/go-wondershaper v1.0.1 // indirect
 	github.com/mysteriumnetwork/gowinlog v0.0.0-20220318151501-96eedb692646 // indirect
-	github.com/mysteriumnetwork/metrics v0.0.19 // indirect
+	github.com/mysteriumnetwork/metrics v0.0.20 // indirect
 	github.com/mysteriumnetwork/terms v0.0.53 // indirect
 	github.com/nats-io/nats.go v1.31.0 // indirect
 	github.com/nats-io/nkeys v0.4.6 // indirect
