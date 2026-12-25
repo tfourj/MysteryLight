@@ -39,6 +39,15 @@
       ],
       "versions": [
         {
+          "version": "1.3.1",
+          "date": "2026-12-25T15:35:56Z",
+          "localizedDescription": "- The Mysterium node is updated from 1.41.1 to 1.43.8\n- Settings shows next to the node version if it is the latest or outdated\n\nRequires iOS 18 or later. The .ipa is unsigned: sign it with a paid Apple developer account, since free accounts cannot sign the Network Extension entitlement the VPN needs.",
+          "downloadURL": "https://github.com/tfourj/MysteryLight/releases/download/v1.3.1/MysteryLight-v1.3.1.ipa",
+          "size": 47204385,
+          "buildVersion": "1",
+          "minOSVersion": "18.0"
+        },
+        {
           "version": "1.3.0",
           "date": "2026-12-13T22:25:35Z",
           "localizedDescription": "- New tab bar with VPN, Account, Settings and Console tabs. Settings > Advanced > Tab bar switches back to the previous layout\n- Account holds the wallet together with the identity, its export and transfer\n- The balance stays shown after a restart or a failed refresh instead of dropping to 0\n- The balance on Home updates without a spinner\n\nRequires iOS 18 or later. The .ipa is unsigned: sign it with a paid Apple developer account, since free accounts cannot sign the Network Extension entitlement the VPN needs.",
