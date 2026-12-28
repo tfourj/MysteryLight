@@ -3,8 +3,8 @@
 set -eu
 
 NODE_REPO="https://github.com/mysteriumnetwork/node.git"
-NODE_COMMIT="9a64283fadf3950a505eb29dd6457aa2e32bae03"
-NODE_VERSION="1.43.8"
+NODE_COMMIT="875b8223044f9a5738d6b5898700992e5785d1bf"
+NODE_VERSION="1.43.9"
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 DEST="$ROOT/core/.node"
